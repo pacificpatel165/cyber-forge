@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" font-family="ui-sans-serif,system-ui,Arial" font-size="14">
+  <rect x="0" y="0" width="900" height="340" fill="#0f172a"/>
+  <style>
+    .title{font-weight:700;fill:#e2e8f0}
+    .lbl{fill:#cbd5e1}
+    .box{fill:#1e293b;stroke:#475569;stroke-width:1.5;rx:8}
+    .host{fill:none;stroke:#64748b;stroke-width:1.5;stroke-dasharray:5 4;rx:10}
+    .ok{fill:#34d399;font-weight:700}
+    .no{fill:#f87171;font-weight:700}
+    .arrow{stroke:#94a3b8;stroke-width:2;fill:none;marker-end:url(#a)}
+  </style>
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <!-- NAT -->
+  <text x="30" y="30" class="title">NAT</text>
+  <text x="30" y="50" class="lbl">reach out: <tspan class="ok">YES</tspan>  ·  reach in: <tspan class="no">NO</tspan></text>
+  <rect class="host" x="20" y="60" width="250" height="240"/>
+  <rect class="box" x="45" y="120" width="90" height="46" rx="8"/>
+  <text x="90" y="148" text-anchor="middle" class="lbl">VM</text>
+  <rect class="box" x="160" y="120" width="90" height="46" rx="8"/>
+  <text x="205" y="141" text-anchor="middle" class="lbl">NAT</text>
+  <text x="205" y="157" text-anchor="middle" class="lbl">(host IP)</text>
+  <path class="arrow" d="M137,143 L158,143"/>
+  <path class="arrow" d="M252,143 L268,143"/>
+  <text x="250" y="110" class="lbl">Internet</text>
+  <text x="45" y="220" class="no">inbound blocked ✗</text>
+
+  <!-- HOST-ONLY -->
+  <text x="325" y="30" class="title">Host-only (attack net)</text>
+  <text x="325" y="50" class="lbl">reach out: <tspan class="no">NO</tspan>  ·  reach in: <tspan class="no">NO</tspan></text>
+  <rect class="host" x="315" y="60" width="250" height="240"/>
+  <rect class="box" x="340" y="130" width="95" height="46" rx="8"/>
+  <text x="387" y="158" text-anchor="middle" class="lbl">Kali</text>
+  <rect class="box" x="450" y="130" width="95" height="46" rx="8"/>
+  <text x="497" y="158" text-anchor="middle" class="lbl">Target</text>
+  <path class="arrow" d="M437,146 L448,146"/>
+  <path class="arrow" d="M448,160 L437,160"/>
+  <text x="340" y="215" class="no">no uplink ✗ Internet/LAN</text>
+
+  <!-- BRIDGED -->
+  <text x="620" y="30" class="title">Bridged (avoid for targets)</text>
+  <text x="620" y="50" class="lbl">reach out: <tspan class="ok">YES</tspan>  ·  reach in: <tspan class="ok">YES</tspan></text>
+  <rect class="host" x="610" y="60" width="270" height="240"/>
+  <line x1="625" y1="110" x2="865" y2="110" stroke="#64748b" stroke-width="2"/>
+  <text x="625" y="100" class="lbl">home LAN 192.168.1.0/24</text>
+  <rect class="box" x="625" y="130" width="70" height="40" rx="8"/>
+  <text x="660" y="155" text-anchor="middle" class="lbl">laptop</text>
+  <rect class="box" x="705" y="130" width="70" height="40" rx="8"/>
+  <text x="740" y="155" text-anchor="middle" class="lbl">phone</text>
+  <rect class="box" x="785" y="130" width="80" height="40" rx="8" stroke="#f87171"/>
+  <text x="825" y="155" text-anchor="middle" class="no">VM</text>
+  <line x1="660" y1="110" x2="660" y2="130" stroke="#64748b"/>
+  <line x1="740" y1="110" x2="740" y2="130" stroke="#64748b"/>
+  <line x1="825" y1="110" x2="825" y2="130" stroke="#f87171"/>
+  <text x="625" y="210" class="no">target fully exposed on your LAN ✗</text>
+</svg>

@@ -1,38 +1,117 @@
 # Week 1: Build and isolate the lab — Theory
 
-> Time: ~45 min. Read once, then skim the summary before the lab.
+> Time: ~45 min. Read once, then skim the summary before the lab. A rendered picture of the three network modes is in `./img/network-modes.svg`; the same diagrams are drawn in ASCII below so they read anywhere (GitHub, Confluence, a terminal).
 
 ## Why this matters
-Before you attack or defend anything, you need a place where mistakes are free. A security lab is a set of machines you fully control, cut off from any network you care about, so that malware, scans, and exploits can't escape and nothing you do is illegal. Getting isolation right on day one is itself a security lesson: it's the same reasoning as putting management interfaces on an out-of-band network, or keeping a device's control plane away from its data plane. If you wouldn't expose a router's NETCONF port to the internet, you won't expose a deliberately vulnerable VM to your home LAN.
+Before you attack or defend anything, you need a place where mistakes are free. A **security lab** is a set of machines you fully control, cut off from any network you care about, so that malware, scans, and exploits can't escape — and so that nothing you do is illegal.
 
-## Core concepts
+Getting isolation right on day one *is* the first security lesson. It is the same reasoning you already apply at the device level: you put a management interface on an out-of-band network, you keep the control plane away from the data plane, you never expose a router's NETCONF/SSH port to the public internet. A deliberately vulnerable machine is far more dangerous than a router's mgmt port — it is *built* to be broken into — so it gets the strictest isolation of all.
 
-**Isolation models (VM networking).** The three modes you'll use map cleanly to network design:
-- **NAT** — the VM can reach out (updates, package installs) but nothing can reach in. Like a device behind a CGNAT with no port-forward.
-- **Host-only** — the VMs talk to each other and to your host, but not to the outside world. This is your attack network. Like a lab VLAN with no uplink.
-- **Bridged** — the VM sits directly on your real LAN with its own IP. **Avoid this for targets** — a vulnerable box on bridged networking is exposed to your whole home network.
+Everything else in this course runs inside the lab you build this week. If the isolation is wrong, a scan or an exploit can leak onto your home LAN, hit a device you didn't mean to touch, or violate your ISP's terms. So we build it carefully, and we prove it is isolated before we trust it.
 
-**Snapshots.** A saved point-in-time state of a VM. You attack, you break the box, you revert in seconds. Non-negotiable for a lab: every lab session starts with a fresh snapshot.
+## The three network modes (the core idea)
+A virtual machine or a container has to be *attached* to some network. There are three standard ways to attach it, and each one decides two things: **can it reach out to the internet/LAN?** and **can the internet/LAN reach in?** Learn these three and you understand 90% of lab networking.
 
-**Attacker + target.** The minimal lab is two machines: **Kali** (your toolkit — Nmap, Wireshark, Burp, Metasploit) and a **target** (Ubuntu, later Metasploitable and Windows). They share a host-only network and nothing else.
+```
+                 Can it reach OUT?      Can things reach IN?
+  NAT                 YES                     NO
+  Host-only           NO (no internet)        NO (from the LAN)   — VMs+host only
+  Bridged             YES                     YES  (fully exposed on your LAN)
+```
 
-**Packet capture.** `tcpdump` and Wireshark let you see the actual bytes on the wire. This is the single most valuable habit you can build — you already read protocols for a living, so this is where your telecom background pays off immediately.
+### 1. NAT — "reach out, nothing reaches in"
+The VM shares the host's IP to get to the internet (for updates, package installs), but it sits behind a private address that the outside world cannot dial into. This is exactly a device behind CGNAT with no port-forward, or a host allowed **egress** through a firewall that **denies ingress**.
 
-## Networking / telecom analogy
-A host-only network is a lab VLAN with no trunk to the outside. NAT is your device reaching a management server through a firewall that permits egress but denies ingress. Snapshots are config rollback (`confirmed-commit` in NETCONF) — you make a risky change knowing you can revert. You've done all of this at the device level; here you're doing it at the host level.
+```
+   NAT
+   ┌───────────────────────── your host (Windows/WSL2) ─────────────────────────┐
+   │                                                                            │
+   │   ┌──────────┐    private IP     ┌─────────────┐                           │
+   │   │   VM     │ ───────────────►  │  NAT engine │ ──────►  Internet  ✔ out  │
+   │   │ 10.0.2.x │ ◄───replies only  │ (host addr) │ ◄──────  (replies)        │
+   │   └──────────┘                   └─────────────┘                           │
+   │        ▲                                                                   │
+   │        └──  unsolicited inbound from LAN/Internet  ->  BLOCKED             │
+   └────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 2. Host-only — "VMs and host talk; no internet"
+The VMs and the host share a private virtual switch with **no uplink** to the outside. Nothing egresses, nothing ingresses. This is your **attack network**: the attacker box and the target talk to each other and to nothing else. It is a lab VLAN with no trunk port.
+
+```
+   HOST-ONLY  (the attack network)
+   ┌───────────────────────── your host ─────────────────────────┐
+   │                                                              │
+   │   ┌──────────┐          ┌──────────┐                         │
+   │   │  Kali    │◄────────►│  Target  │      (they see each      │
+   │   │ attacker │  virtual │  victim  │       other + the host)  │
+   │   └──────────┘  switch  └──────────┘                         │
+   │        ▲   no uplink to the outside world                    │
+   └────────┼─────────────────────────────────────────────────────┘
+            ✗  Internet / home LAN  — UNREACHABLE
+```
+
+### 3. Bridged — "a full member of your real LAN" (avoid for targets)
+The VM gets its own IP on your physical LAN, as if it were another laptop plugged into your switch. Everything on the LAN can reach it, and it can reach everything. Convenient, and **dangerous for a target**: a vulnerable box on bridged networking is exposed to every device in your home (and anything that has already compromised one of them).
+
+```
+   BRIDGED  (do NOT use for vulnerable targets)
+        home LAN  192.168.1.0/24
+   ┌──────┬──────────┬───────────────┬─────────────┐
+   │      │          │               │             │
+ router  laptop   phone         ┌──────────┐   printer
+                                │   VM     │  ◄─ its own LAN IP,
+                                │192.168.1.x│     fully exposed
+                                └──────────┘
+```
+
+**Rule of thumb:** target boxes get **host-only** (or an isolated container network). Give a machine **NAT** *only* while it genuinely needs the internet — e.g. to install tools — and prefer to isolate it again afterwards.
+
+## Containers vs VMs (what you'll actually use this week)
+You already run **WSL2 + Ubuntu + Docker**, so Week 1 uses **Docker containers** instead of heavy VirtualBox VMs. The three modes above map onto Docker like this:
+
+| VM concept | Docker equivalent | Note |
+| --- | --- | --- |
+| Host-only network | a **user-defined bridge network** you create (`docker network create …`) | containers on it reach each other by name; not published to your LAN |
+| NAT (egress only) | the default outbound path every bridge network gets | this is how `apt install` works inside a container |
+| Bridged (LAN IP) | `--network host` or a macvlan | avoid for targets |
+| Fully offline | add `--internal` to the network | blocks the container's outbound internet too |
+
+One honesty note you'll prove in the lab: a normal Docker bridge network still lets containers reach **out** to the internet (that's how they install packages). It only stops the **LAN from reaching in**. True "no internet at all" needs the `--internal` flag — which you can't use while you're still installing tools. We'll cover both.
+
+VirtualBox VMs (with real host-only networking and true OS isolation) arrive in **Level 3**, when we need Windows/Active Directory.
+
+## Snapshots (and the container equivalent)
+A **snapshot** is a saved point-in-time state of a machine. You take one before a risky step, break the box, and revert in seconds. It is the lab version of a config rollback you already know — NETCONF `confirmed-commit`, where a risky change auto-reverts unless you confirm it.
+
+- **VirtualBox VMs (Level 3+):** right-click → *Take Snapshot* before each lab; *Restore* to undo.
+- **Containers (this week):** containers are cheap and disposable, so the usual move is **rebuild** — delete and recreate in seconds. When you *do* want to freeze a configured state, `docker commit <container> <image:tag>` saves it as an image you can re-run later. You'll do this once in the lab so the concept isn't just words.
+
+## Packet capture — build this habit now
+`tcpdump` and Wireshark let you see the **actual bytes on the wire**. You already read protocols for a living, so this is where your telecom background pays off immediately: a port scan, a handshake, an exploit — they are all just packets, and you can watch them. From Week 1, every time something happens on the network, your instinct should be "capture it and look."
+
+## Networking / telecom analogy (one line each)
+- **Host-only** = a lab VLAN with no trunk to the outside.
+- **NAT** = a device reaching a management server through a firewall that permits egress, denies ingress.
+- **Bridged** = putting the box straight onto the access VLAN with a real IP.
+- **Snapshot** = `confirmed-commit` rollback — make a risky change knowing you can revert.
+- **Packet capture** = a SPAN/mirror port you can attach at will.
 
 ## Key terms
 | Term | Meaning |
 | --- | --- |
-| Hypervisor | Software that runs VMs (VirtualBox, or WSL2's lightweight VM) |
-| Host-only network | Isolated virtual network: VMs + host only, no internet |
-| Snapshot | Saved VM state you can revert to |
-| Guest / host | Guest = the VM; host = your physical machine |
-| Attack box / target | The machine you attack from / the machine you attack |
+| Hypervisor | Software that runs VMs (VirtualBox; WSL2 uses a lightweight VM too) |
+| Container | An isolated process tree sharing the host kernel (Docker) — lighter than a VM |
+| Host-only network | Isolated virtual network: VMs/containers + host only, no internet path in from the LAN |
+| User-defined bridge | The Docker network you create for the lab; gives name-based DNS between containers |
+| `--internal` network | A Docker network with outbound internet also blocked |
+| Snapshot | Saved machine state you can revert to (`docker commit` is the container analogue) |
+| Guest / host | Guest = the VM/container; host = your physical machine (Windows + WSL2) |
+| Attack box / target | The machine you attack *from* / the machine you attack |
 
 ## Summary
 - A lab is machines you control, isolated so mistakes are free and legal.
-- Use **host-only** for the attack network, **NAT** only when a VM needs updates.
-- **Never** put a vulnerable target on bridged networking.
-- Snapshot before every session; revert after.
-- Learn to read packets from day one — it's your fastest win.
+- Three network modes: **NAT** (out only), **host-only** (VMs+host only), **bridged** (full LAN member — avoid for targets).
+- This week uses Docker: a **user-defined bridge** is your host-only-style attack network; add **`--internal`** for full isolation.
+- **Snapshot** before risky steps; for containers, rebuild or `docker commit`.
+- Learn to **read packets** from day one — it's your fastest win and plays straight to your strengths.

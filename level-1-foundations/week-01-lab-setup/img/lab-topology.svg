@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" font-family="ui-sans-serif,system-ui,Arial" font-size="14">
+  <rect x="0" y="0" width="760" height="300" fill="#0f172a"/>
+  <style>
+    .lbl{fill:#cbd5e1}.title{font-weight:700;fill:#e2e8f0}
+    .host{fill:none;stroke:#64748b;stroke-width:1.5;stroke-dasharray:5 4}
+    .net{fill:none;stroke:#38bdf8;stroke-width:1.5}
+    .box{fill:#1e293b;stroke:#475569;stroke-width:1.5}
+    .arrow{stroke:#94a3b8;stroke-width:2;fill:none;marker-end:url(#b)}
+    .ok{fill:#34d399}.no{fill:#f87171}
+  </style>
+  <defs><marker id="b" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#94a3b8"/></marker></defs>
+  <text x="30" y="28" class="title">Week 1 lab topology (inside WSL2 Ubuntu host)</text>
+  <rect class="host" x="20" y="45" width="720" height="220" rx="10"/>
+  <text x="35" y="70" class="lbl">WSL2 Ubuntu host</text>
+  <rect class="net" x="60" y="90" width="640" height="140" rx="10"/>
+  <text x="75" y="112" fill="#38bdf8">docker network "cf-lab-net" — user-defined bridge (172.x.0.0/16)</text>
+  <rect class="box" x="120" y="140" width="200" height="70" rx="8"/>
+  <text x="220" y="168" text-anchor="middle" class="lbl">cf-kali (attacker)</text>
+  <text x="220" y="190" text-anchor="middle" class="lbl">nmap · tcpdump</text>
+  <rect class="box" x="440" y="140" width="200" height="70" rx="8"/>
+  <text x="540" y="168" text-anchor="middle" class="lbl">cf-target (Ubuntu)</text>
+  <text x="540" y="190" text-anchor="middle" class="lbl">sshd · port 22 open</text>
+  <path class="arrow" d="M322,168 L438,168"/>
+  <text x="380" y="160" text-anchor="middle" class="lbl">scan/attack</text>
+  <path class="arrow" d="M438,192 L322,192"/>
+  <text x="380" y="206" text-anchor="middle" class="lbl">replies</text>
+  <text x="60" y="252" class="ok">⇅ outbound internet works (apt)</text>
+  <text x="470" y="252" class="no">✗ no inbound from your LAN</text>
+</svg>
