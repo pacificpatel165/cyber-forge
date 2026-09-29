@@ -199,13 +199,17 @@ git add -A && git commit -m "..." && git push
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-rsync -avc --exclude '.git/' \
+rsync -rltvc --no-perms --chmod=D755,F644 \
+  --exclude '.git/' --exclude 'Claude outputs/' \
   /mnt/c/MyWorkSpace/AI-Projects/Cyber-Forge/ \
   "$HOME/MyWorkSpace/AI_Projects/Cyber-Forge/"
+chmod +x "$HOME/MyWorkSpace/AI_Projects/Cyber-Forge/"*.sh 2>/dev/null || true
 ```
 
 - **One direction: Windows → WSL only.** Claude keeps the Windows side fresh, so the pull is always safe. Don't hand-edit lab files in the WSL copy — they'd be overwritten on the next sync. Edit in Windows, or ask Claude.
-- Use `-avc` (**--checksum**), not `--update`: NTFS↔ext4 mtimes are unreliable across `/mnt/c`, so `--update` silently skips changed files.
+- Use `--checksum` (`-c`), not `--update`: NTFS↔ext4 mtimes are unreliable across `/mnt/c`, so `--update` silently skips changed files.
+- **Permissions:** `/mnt/c` (DrvFs) reports every file as `0777`, and `rsync -a` (`-p`) would copy that, making git mark everything executable. Dropped `-a` for `-rltvc --no-perms --chmod=D755,F644` (dirs 755, files 644); the trailing `chmod +x *.sh` re-arms only the scripts. If a repo already has bogus exec bits committed, `git config core.fileMode false` tells git to ignore mode changes.
+- Exclude `Claude outputs/` — it's the desktop app's delivery dropbox on the Windows side; it should never sync into the repo.
 - **Path casing bites:** WSL is case-sensitive. `cyber-forge` ≠ `Cyber-Forge`. The earlier "didn't see changes" bug was partly a lowercase target that didn't exist, so writes vanished. Always the exact path above.
 - **Flaky reverter seen once:** a direct write to the Windows repo got restored to old content within ~2s (likely VS Code Remote-WSL stale buffer, or a background copy). Claude re-verifies writes and re-writes if clobbered; don't keep lab files open in an editor that mirrors to Windows.
 - Line endings: `.gitattributes` (`* text=auto eol=lf`) + `git config core.autocrlf input` keep the repo LF. Many "modified" files with no visible change → `git add --renormalize .` once, then commit.
