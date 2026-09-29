@@ -1,18 +1,183 @@
-# Week 1: Build and isolate the lab — My notes
+# Week 1: Build and isolate the lab — My notes & reference
 
-_Your own capture: what clicked, what broke, commands worth keeping, questions for next time. This is the part that makes it stick — write in your own words._
+> Two parts: **your own capture** (top — write in your own words) and a **maintained command / troubleshooting reference** (bottom — kept current by Claude from our sessions). When you add personal notes up top, send them over and they'll be merged, since this file is pushed from the Windows copy.
 
-## What I learned
+## My capture
 
-## The three network modes (in my own words)
+### What I learned
+
+### The three network modes (in my own words)
 - NAT:
 - Host-only:
 - Bridged:
 
-## What broke / gotchas
+### What broke / gotchas
 
-## Commands to remember
+### Commands to remember
 
-## My detection reasoning (the firewall policy I'd design)
+### My detection reasoning (the firewall policy I'd design)
 
-## Follow-ups / questions for next week
+### Follow-ups / questions for next week
+
+---
+
+# 🔧 Command & troubleshooting reference (Week 1)
+
+Built from our working sessions. Everything runs on the WSL2 host unless it starts with `docker exec` (runs *inside* a container).
+
+## 1. Lab lifecycle — start / stop / reset
+
+```bash
+# START — make the network if missing, then start (or recreate) both boxes
+docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create --driver bridge cf-lab-net
+docker start cf-target cf-kali 2>/dev/null || {
+  docker run -d  --name cf-target --network cf-lab-net cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -D"
+  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW kalilinux/kali-rolling bash
+}
+docker ps
+
+# STOP — keep the containers (start them again tomorrow)
+docker stop cf-kali cf-target
+
+# RESET — full teardown, clean slate
+docker rm -f cf-kali cf-target && docker network rm cf-lab-net
+```
+- Containers go **Exited** (not gone) when Docker/WSL/PC restarts — `docker start` brings them back.
+- `>/dev/null 2>&1` throws away all output; only the **exit code** is used by `||` ("if inspect fails → create"). `bridge` is the default driver, so `--driver bridge` is optional but kept for clarity.
+
+## 2. First-time build (from scratch)
+
+```bash
+# network
+docker network create --driver bridge cf-lab-net
+
+# target: Ubuntu running sshd on :22 (iproute2 so `ss` works; NET_ADMIN so nftables works in Part D)
+docker run -d --name cf-target --network cf-lab-net --cap-add=NET_ADMIN ubuntu:22.04 bash -c \
+  "apt update && apt install -y openssh-server iproute2 tcpdump nftables && mkdir -p /run/sshd && \
+   echo 'root:labpass' | chpasswd && \
+   sed -i 's/#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && /usr/sbin/sshd -D"
+
+# attacker: Kali, kept alive
+docker run -dit --name cf-kali --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW kalilinux/kali-rolling bash
+
+# toolkit inside Kali (one line, covers every gotcha we hit)
+docker exec -it cf-kali bash -c "apt update && DEBIAN_FRONTEND=noninteractive apt install -y adduser iputils-ping nmap tcpdump iproute2 dnsutils tshark curl procps"
+
+# freeze BOTH configured boxes as snapshot images (so a teardown/recreate keeps their tools)
+docker commit cf-target cf-target:clean
+docker commit cf-kali  cf-kali:clean     # lifecycle START recreates cf-kali from this, NOT the bare base image
+```
+> The lifecycle START (§1) recreates cf-kali from `cf-kali:clean`. If you only ever recreate from `kalilinux/kali-rolling`, the box comes back with **no tools** (that's why `pkill`/`nmap` can vanish after a teardown). Re-run `docker commit cf-kali cf-kali:clean` whenever you add tools worth keeping.
+
+## 3. run vs exec (memorise this)
+
+- `docker run <image> …` = **create a NEW container** from an image (new random name unless you `--name`). Running it by mistake spawns a stray box.
+- `docker exec -it <container> <cmd>` = run a command **inside an existing running** container. This is what you want for poking at cf-target / cf-kali.
+- `docker run --rm -it <image> bash` = throwaway container that auto-deletes on exit (won't leave a stray).
+- Detach from an attached container **without** stopping it: **Ctrl-P Ctrl-Q** (not Ctrl-C).
+- Kill a stray: `docker rm -f <name|id>` · list stopped: `docker ps -a` · clean all stopped: `docker container prune`.
+
+## 4. Inspect the network
+
+```bash
+# who's on the network + their IPs
+docker network inspect cf-lab-net --format '{{range .Containers}}{{.Name}} = {{.IPv4Address}}{{"\n"}}{{end}}'
+# subnet + gateway (bridge IP = every container's default gateway, the .1)
+docker network inspect cf-lab-net --format '{{range .IPAM.Config}}{{.Subnet}} gw={{.Gateway}}{{end}}'
+# a container's own routing table / DNS
+docker exec -it cf-kali ip route                 # default via 172.18.0.1 dev eth0
+docker exec -it cf-target cat /etc/resolv.conf   # nameserver 127.0.0.11 (Docker embedded DNS)
+```
+- Same-subnet traffic (cf-kali ↔ cf-target) is **switched** directly across the bridge, not routed via the gateway. Tell: `ttl=64` in ping replies = **0 router hops**. Off-subnet (internet) goes via `172.18.0.1`, which NATs it out.
+
+## 5. See open / listening ports — three different views
+
+```bash
+# 1) PUBLISHED host<->container mappings (from -p). We used none, so empty. NOT a scanner.
+docker port cf-target
+
+# 2) LISTENING sockets INSIDE a box (the real "open ports"):
+docker exec -it cf-target ss -tlnp   # LISTEN 0.0.0.0:22 (sshd) + [::]:22  = port 22 open
+docker exec -it cf-kali   ss -tlnp   # only 127.0.0.11:xxxxx (Docker DNS) = no reachable service
+
+# 3) REACHABLE across the network (attacker's view):
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target   # 22/tcp open
+```
+- `ss` flags: `-t` TCP, `-l` listening, `-n` numeric, `-p` process.
+- On a LISTEN row: **Recv-Q** = connections waiting to be `accept()`ed; **Send-Q** = the `listen()` backlog size (not bytes).
+- `0.0.0.0:22` = all IPv4, `[::]:22` = all IPv6 (sshd opens both — two sockets, fd 3 and fd 4, same pid). Bound to `0.0.0.0`/`[::]` = network-reachable = attack surface; bound to `127.x`/`::1` = local-only.
+
+## 6. Capture & read packets
+
+```bash
+# capture inside Kali (detached), then scan, then stop
+docker exec -d  cf-kali sh -c "tcpdump -i eth0 -w /tmp/scan.pcap host cf-target"; sleep 1
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target
+docker exec -it cf-kali pkill tcpdump
+
+# read it (tshark + the pcap live INSIDE cf-kali — must use docker exec)
+docker exec -it cf-kali tshark -r /tmp/scan.pcap                # all packets
+docker exec -it cf-kali sh -c "tshark -r /tmp/scan.pcap | wc -l"   # total count
+docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.flags.syn==1 && tcp.flags.ack==1" -T fields -e tcp.srcport  # open ports
+docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.port==22"           # the SSH conversation
+docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.flags.reset==1"     # closed ports (RST)
+```
+- **`-s` = scan type**; the letter picks the technique. `-sT` = **T**CP connect (uses OS `connect()`, no root, noisier); `-sS` = **S**YN/half-open (raw packets, needs root/CAP_NET_RAW, stealthier, nmap's default as root). Others: `-sU` UDP, `-sn` host-discovery only (ping sweep), `-sA` ACK (firewall mapping), `-sN/-sF/-sX` null/FIN/Xmas.
+- **Open** port, `-sT`: `SYN → SYN,ACK → ACK` … then `RST,ACK` from the attacker (nmap abruptly closes the connection it just made — faster, skips TIME_WAIT).
+- **Open** port, `-sS`: `SYN → SYN,ACK → RST` — nmap sends `RST` *in place of* the final ACK, so it never establishes = stealthier.
+- **Closed** port: `SYN → RST,ACK`.  **Filtered**: no reply at all.
+- **Tell which scan ran** from nmap's summary: `-sT` prints `Not shown: 999 closed tcp ports (conn-refused)` (OS `connect()` said refused); `-sS` prints `(reset)` (nmap read the raw RST). Same "22 open" verdict, different mechanism.
+- `ttl=64` undecremented = same L2 segment (no router hop).
+- `tshark: … cut short in the middle of a packet` = harmless; tcpdump was killed mid-write. Stop it cleanly (`timeout`/`kill -INT`) to avoid.
+
+### Detect a scan from the TARGET's side (defender view)
+The detector runs on cf-target and captures for 30s, so the scan must happen in that window → **two shells**.
+```bash
+# Shell 1 — cf-target: capture SYNs for 30s, count by source IP
+docker exec -it cf-target sh -c "timeout 30 tcpdump -nn -i eth0 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn' \
+  | sed -E 's/.* IP ([0-9.]+)\\.[0-9]+ >.*/\\1/' | sort | uniq -c | sort -rn | head"
+# Shell 2 — cf-kali (within the 30s): make the noise
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target
+```
+Validate: output is ~one line like `999 172.18.0.3` → **source IP = cf-kali** (confirm: `docker exec -it cf-kali hostname -I`), **count ≈ ports scanned**. That one high-count source IP *is* the detection (normal = 1 SYN per SSH login; ping is ICMP, no SYN). No output = no scan ran in the window. One-shell alt: capture to `-w /tmp/detect.pcap` detached, scan, then read the file (see 02-lab.md Part D).
+
+### Harden the target + validate the defence (needs `--cap-add=NET_ADMIN` on cf-target)
+```bash
+# apply a firewall: allow established, rate-limit new SSH, drop the rest
+docker exec -it cf-target sh -c "nft flush ruleset; \
+  nft add table inet filter; \
+  nft add chain inet filter input '{ type filter hook input priority 0; policy accept; }'; \
+  nft add rule inet filter input ct state established,related accept; \
+  nft add rule inet filter input tcp dport 22 ct state new limit rate 3/minute accept; \
+  nft add rule inet filter input tcp dport 22 ct state new drop"
+docker exec -it cf-target nft flush ruleset      # undo
+```
+**Validate = re-attack and compare (blue-team method).** Never trust a control until you've tested it:
+- `nmap -sS -p22 cf-target` **before** → `22/tcp open`; **after the firewall** → `22/tcp filtered` (no reply = SYN dropped). The `open → filtered` change proves the drop works. Add `-Pn` if nmap calls the host down.
+- `flush ruleset` and scan again → back to `open` = clean experiment (only your control changed the result).
+- This is the loop's last two beats: **fix it** (nftables) then **prove the fix** (re-attack).
+
+## 7. Gotchas we hit (symptom → fix)
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `tshark` install fails: `addgroup: not found` | minimal Kali lacks `adduser` | add `adduser` to the install line, then `dpkg --configure -a` |
+| `Unable to locate package ping` | `ping` is a virtual package | install `iputils-ping` |
+| `nmap: exec: /usr/lib/nmap/nmap: Operation not permitted` | file caps can't apply in default container | `docker exec -it cf-kali setcap -r /usr/lib/nmap/nmap`  **or** recreate cf-kali with `--cap-add=NET_ADMIN --cap-add=NET_RAW` |
+| `pkill: not found` | `procps` missing (container predates the install, or was recreated from the bare Kali image) | `docker exec -it cf-kali apt install -y procps`; then `docker commit cf-kali cf-kali:clean` so a recreate keeps it |
+| Kali tools gone after teardown/recreate | lifecycle recreated cf-kali from bare `kalilinux/kali-rolling` (no tools) | recreate from `cf-kali:clean` instead — commit it in Part A and re-commit after adding tools |
+| `ss: not found` (on cf-target) | minimal Ubuntu lacks `iproute2` | `docker exec -it cf-target apt install -y iproute2` (then `docker commit cf-target cf-target:clean` to persist) |
+| `tshark: command not found` (on host) | tshark + pcap live *inside* cf-kali | prefix with `docker exec -it cf-kali …` |
+| Containers gone after reboot | Docker restarted; no restart policy | `docker start …` or the START block in §1 |
+| Stray container after `docker run` by mistake | `run` makes a new container | `docker rm -f <name>`; use `exec` next time |
+
+## 8. Windows ⇄ WSL sync + git (line endings)
+
+```bash
+# pull canonical repo Windows -> WSL (content-based, reliable across /mnt/c)
+rsync -avc --exclude '.git/' /mnt/c/MyWorkSpace/AI-Projects/Cyber-Forge/ ~/MyWorkSpace/AI_Projects/Cyber-Forge/
+```
+- Use `-avc` (**--checksum**), **not** `--update`: NTFS↔ext4 timestamps are unreliable across `/mnt/c`, so `--update` silently skips changed files.
+- Sync is **one-way only: Windows → WSL**. A reverse copy can stomp newer pushes.
+- Line endings: `.gitattributes` (`* text=auto eol=lf`) + `git config core.autocrlf input` keep the repo LF. If git shows many "modified" files with no visible change → `git add --renormalize .` once, then commit.
+- Delete `:Zone.Identifier` files copied from NTFS: `find . -name '*:Zone.Identifier' -type f -delete` (already in `.gitignore`).

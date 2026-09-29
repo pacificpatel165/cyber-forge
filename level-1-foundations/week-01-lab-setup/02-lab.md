@@ -49,10 +49,10 @@ Part A **builds** the lab from scratch (first run). On later days you don't rebu
 # START — create the network if it's missing, then start the two containers.
 #         The `|| { ... }` block only runs if `docker start` fails (i.e. the
 #         containers were removed), recreating them from your images.
-docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create cf-lab-net
+docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create --driver bridge cf-lab-net
 docker start cf-target cf-kali 2>/dev/null || {
-  docker run -d  --name cf-target --network cf-lab-net cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -D"
-  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW kalilinux/kali-rolling bash
+  docker run -d  --name cf-target --network cf-lab-net --cap-add=NET_ADMIN cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -D"
+  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW cf-kali:clean bash
 }
 docker ps
 
@@ -62,7 +62,7 @@ docker stop cf-kali cf-target
 # RESET — full teardown for a clean slate (Part A then rebuilds it from nothing).
 docker rm -f cf-kali cf-target && docker network rm cf-lab-net
 ```
-- `cf-target:clean` is the image you froze with `docker commit`, so recreating the target is instant (tools already baked in).
+- `cf-target:clean` and `cf-kali:clean` are the images you froze with `docker commit` (Part A), so recreating both boxes is instant **with their tools intact**. If you skipped the `cf-kali:clean` commit, recreate will pull the bare `kalilinux/kali-rolling` and you'll have lost nmap/tcpdump/etc — so commit it once and re-commit after adding tools.
 - `--cap-add=NET_ADMIN --cap-add=NET_RAW` on cf-kali give nmap its raw-socket privileges up front, so you never need `setcap` again.
 
 ---
@@ -79,8 +79,8 @@ docker network create --driver bridge cf-lab-net
 
 ```bash
 # 2) Start the TARGET: an Ubuntu box that actually runs SSH on port 22
-docker run -d --name cf-target --network cf-lab-net ubuntu:22.04 bash -c \
-  "apt update && apt install -y openssh-server && mkdir -p /run/sshd && \
+docker run -d --name cf-target --network cf-lab-net --cap-add=NET_ADMIN ubuntu:22.04 bash -c \
+  "apt update && apt install -y openssh-server iproute2 tcpdump nftables && mkdir -p /run/sshd && \
    echo 'root:labpass' | chpasswd && \
    sed -i 's/#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && \
    /usr/sbin/sshd -D"
@@ -89,8 +89,12 @@ docker run -d --name cf-target --network cf-lab-net ubuntu:22.04 bash -c \
 - `--name cf-target` — name it so we can refer to it.
 - `--network cf-lab-net` — attach it to our lab network.
 - `ubuntu:22.04` — the image (Ubuntu 22.04). Debian-based, so `apt` works.
-- `bash -c "…"` — the command the container runs. Here it: updates apt, installs `openssh-server`, sets root's password to `labpass`, allows root SSH login (lab only!), and starts `sshd -D` (SSH daemon, stay in the **F**oreground so the container keeps running).
+- `bash -c "…"` — the command the container runs. It installs **everything cf-target needs for the whole week, up front** — `openssh-server` (the service), `iproute2` (`ss`), `tcpdump` (Part D capture), `nftables` (Part D firewall) — then sets root's password to `labpass`, allows root SSH login (lab only!), and starts `sshd -D` (SSH daemon, foreground so the container keeps running). No mid-lab `apt install` later.
+- `--cap-add=NET_ADMIN` — lets the target run a real firewall (nftables) in Part D's harden step. Without it, `nft` can't modify the kernel's netfilter and the defence can't be applied.
 - Result: a real service listening on **port 22** — something for the scanner to find. (First start takes ~30s while apt installs; check with `docker logs cf-target`.)
+
+> **Already have an older cf-target?** If it was built before this line, add the two new tools once and re-freeze the image so a recreate keeps them:
+> `docker exec -it cf-target apt install -y tcpdump nftables && docker commit cf-target cf-target:clean`
 
 ```bash
 # 3) Start the ATTACKER: Kali, kept running so you can exec into it
@@ -103,10 +107,14 @@ docker run -dit --name cf-kali --network cf-lab-net kalilinux/kali-rolling bash
 ```bash
 # 4) Install the tools you need inside Kali (first run only — the base image is minimal)
 docker exec -it cf-kali bash -c "apt update && DEBIAN_FRONTEND=noninteractive apt install -y adduser iputils-ping nmap tcpdump iproute2 dnsutils tshark curl procps"
+
+# 5) Freeze Kali-with-tools as an image, so a teardown/recreate keeps the toolkit
+docker commit cf-kali cf-kali:clean
 ```
 - `docker exec -it cf-kali` — run a command **inside** the already-running `cf-kali`.
 - `DEBIAN_FRONTEND=noninteractive` — tells apt no human will answer prompts (silences the `debconf: unable to initialize frontend: Dialog` warnings).
 - The tools: `adduser` (provides `addgroup`, without which `tshark`/`wireshark-common` fails to configure), `iputils-ping` (the `ping` command — plain `ping` is a virtual package apt won't auto-pick), `nmap` (scanner), `tcpdump` (capture), `iproute2` (`ip` command), `dnsutils` (`dig`/`nslookup`; installs as `bind9-dnsutils`), `tshark` (Wireshark's CLI, to read captures), `curl` (for web labs later), `procps` (provides `pkill`/`ps`, used to stop the capture).
+- `docker commit cf-kali cf-kali:clean` — **important:** the lifecycle START block recreates cf-kali from an image. The base `kalilinux/kali-rolling` image has **no tools**, so if you tear down and recreate without this, `nmap`/`tcpdump`/`pkill` are gone again. Freezing `cf-kali:clean` (just like `cf-target:clean`) means a recreate brings the toolkit back. Re-run this commit whenever you add tools you want to keep.
 
 > **If `nmap` prints `exec: /usr/lib/nmap/nmap: Operation not permitted`:** the Kali nmap binary carries file capabilities a default Docker container can't apply. Strip them once (you're root in the container, so nmap keeps the privileges it needs):
 > ```bash
@@ -124,9 +132,12 @@ docker exec -it cf-kali bash -c "ip -brief addr; ping -c2 cf-target"
 ```bash
 # See the network and who is on it, with their IPs
 docker network inspect cf-lab-net --format '{{range .Containers}}{{.Name}} = {{.IPv4Address}}{{"\n"}}{{end}}'
+
+# See the subnet and gateway (the bridge IP = every container's default gateway)
+docker network inspect cf-lab-net --format '{{range .IPAM.Config}}{{.Subnet}} gw={{.Gateway}}{{end}}'
 ```
 - `docker network inspect` — dump details of the network.
-- `--format '…'` — a Go template that prints just `name = IP` for each attached container, instead of the full JSON. Now you know each box's real IP.
+- `--format '…'` — a Go template that prints only the fields you ask for instead of the full JSON. The first prints `name = IP` per container; the second prints the subnet and `gw=<gateway>` — the bridge's own address (`172.18.0.1`, the `.1` of the subnet), which is the default gateway for both boxes.
 
 ---
 
@@ -139,6 +150,28 @@ docker port cf-target        # expect: no output
 - `docker port` lists ports **published** from the container to your host/LAN. We published none, so it prints nothing. **Empty output = your LAN cannot reach the target.** Good.
 
 > Note on isolation: a normal bridge still lets the *container* reach **out** to the internet (that's how apt worked). `docker port` being empty proves the reverse direction — the LAN can't reach **in**. For a fully offline target you'd create the network with `--internal` (see Part D), but then you must install tools *before* isolating.
+
+### Three different "ports" views — don't confuse them
+`docker port` is **not** a scanner and **not** a "what's listening" command — that's why it showed nothing for a target that clearly has sshd running. There are three distinct vantage points, and you need the right one:
+
+```bash
+# 1) PUBLISHED mappings (container port -> host/LAN, from `-p`). We used none, so it's empty.
+docker port cf-target
+
+# 2) LISTENING sockets INSIDE a box (what's actually open on that host). Run ss in the container:
+docker exec -it cf-target ss -tlnp     # -> LISTEN 0.0.0.0:22 (sshd)  = port 22 open, as you expected
+docker exec -it cf-kali   ss -tlnp     # -> only 127.0.0.11:xxxxx (Docker's DNS) = no reachable service
+
+# 3) REACHABLE over the network (what the attacker can see). Scan from Kali:
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target   # -> 22/tcp open
+```
+- `docker port` = the host-publishing layer only. Empty = not exposed to your LAN. It never reflects services *inside* the container.
+- `ss -tlnp` (inside a container) = the truth about what that host is listening on. `-t` TCP, `-l` listening, `-n` numeric, `-p` process. This is where you *see* port 22 open on cf-target.
+- **`ss: not found`?** `ss` ships in the `iproute2` package, which the minimal Ubuntu target didn't have until we added it above. If your target predates that change, install it once: `docker exec -it cf-target apt install -y iproute2` (then re-run `ss -tlnp`). To make it permanent, re-freeze the image: `docker commit cf-target cf-target:clean`.
+- On cf-kali, `ss` shows only `127.0.0.11:xxxxx` — that's **Docker's embedded DNS resolver**, bound to loopback inside the container. It's not reachable from other containers, so cf-kali still has **no open ports** from the network's point of view (which is why scanning the attacker finds nothing).
+- `nmap` (from Kali) = what's reachable across the wire — the attacker's view, which agrees with cf-target's `ss`.
+
+So your instinct was right: 22 **is** open and listening on cf-target. You just have to look with `ss` (or `nmap`), not `docker port`.
 
 ### Take a "snapshot" of the configured target (the container way)
 ```bash
@@ -162,7 +195,7 @@ sleep 1   # give tcpdump a moment to start before we generate traffic
 # Now run a TCP connect scan of the first 1000 ports
 docker exec -it cf-kali nmap -sT -p1-1000 cf-target
 ```
-- `nmap -sT` — **connect** scan: nmap completes the full TCP 3-way handshake on each port (uses the OS connect() call — no special privileges needed).
+- `nmap -sT` — the `-s` flag picks the **s**can type; `T` = **T**CP **connect** scan. nmap asks the OS to fully `connect()` to each port, completing the whole 3-way handshake (`SYN → SYN,ACK → ACK`), then closes it. No special privileges needed (ordinary sockets), but because it *completes* the connection it's noisier — the target's application/OS is more likely to log it. In nmap's summary, closed ports read `(conn-refused)` here, because the OS `connect()` returned "connection refused."
 - `-p1-1000` — scan ports 1–1000.
 - You should see `22/tcp open ssh`. That is the sshd you started on the target.
 
@@ -174,6 +207,8 @@ docker exec -it cf-kali tshark -r /tmp/scan.pcap -c 20
 - `pkill tcpdump` — stop the capture. (Needs `procps`; if you see `pkill: not found`, install it or stop tcpdump another way — the capture file is already written, so a missed `pkill` is harmless.)
 - `tshark -r /tmp/scan.pcap` — **r**ead the saved capture; `-c 20` = show only the **first 20 packets**. Drop `-c 20` to see them all (a 1000-port scan is ~2000 packets). `-c` limits the *display*, not the scan.
 - What you're looking at: on an **open** port you'll see `SYN → SYN,ACK → ACK` (the handshake completes). On a **closed** port you'll see `SYN → RST,ACK`. You know TCP state machines cold — here you're watching a scanner drive them.
+- **The tear-down (`RST,ACK` from the *attacker*).** A few packets after the port-22 handshake you'll see the scanner send `44012 → 22 [RST, ACK]`. That's nmap **abruptly closing** the connection it just opened: a `-sT` (connect) scan finishes the full 3-way handshake to confirm "open," then has nothing to say, so it resets the socket instead of a polite `FIN` close (faster, and it skips `TIME_WAIT`). So for `-sT`, an open port looks like `SYN → SYN,ACK → ACK → … → RST,ACK`. This is the key difference from `-sS` (Part C), where nmap sends the `RST` *instead of* the final `ACK` — it never establishes the connection at all, which is why SYN scan is stealthier.
+- **`tshark … appears to have been cut short in the middle of a packet`** is a harmless warning: tcpdump was killed while writing the last record, so the final packet is incomplete. tshark still reads every complete packet before it. To avoid it, stop tcpdump with a clean signal (`kill -INT`/`timeout` rather than `kill -9`), or just ignore it.
 
 ### Post-mortem: read the capture like a defender
 The whole point of a `.pcap` is that you can answer questions from it *after the fact* — exactly what a blue team does with an incident capture. Useful filters (`-Y` is a display filter):
@@ -203,7 +238,12 @@ sleep 1
 docker exec -it cf-kali nmap -sS -p1-1000 cf-target
 docker exec -it cf-kali pkill tcpdump
 ```
-- `nmap -sS` — **SYN** scan (a.k.a. half-open): nmap sends SYN, and on an open port it gets SYN,ACK but replies with **RST** instead of completing the handshake. Faster and quieter. (Needs raw-socket privilege; the Kali container runs as root by default, so it works. If it ever silently behaves like `-sT`, that's the privilege dropping.)
+- `nmap -sS` — `S` = **S**YN scan (a.k.a. half-open / "stealth"), and it's nmap's default when run with privileges. Instead of the OS `connect()`, nmap crafts **raw packets**: it sends a `SYN`; if it gets `SYN,ACK` the port is **open**, and nmap replies with `RST` *instead of* the final `ACK` — so the handshake never completes. A `RST` back means **closed**. Faster and quieter (an app that only logs *completed* connections may never see it). Needs raw-socket privilege — the Kali container runs as root (and we added `--cap-add=NET_RAW`), so it works; if it ever silently falls back to `-sT`, that privilege was lost. In nmap's summary, closed ports read `(reset)` here, because nmap read the raw `RST` directly (vs `-sT`'s `conn-refused`).
+
+> **`-sT` vs `-sS` — the real Part B → Part C difference:**
+> - `-sT` (connect): `SYN → SYN,ACK → ACK` … then `RST` to tear down. Fully connects → louder, no root needed. Closed = `conn-refused`.
+> - `-sS` (SYN/half-open): `SYN → SYN,ACK → RST` (never sends the ACK). Never connects → quieter, needs root/CAP_NET_RAW. Closed = `reset`.
+> Same verdict ("22 open"), different mechanism — and you can tell which ran just from nmap's `Not shown: 999 closed tcp ports (...)` label. Other scan types you'll meet: `-sU` (UDP), `-sn` (host-discovery only, no port scan — the ping sweep), `-sA` (ACK, for firewall rule mapping), `-sN/-sF/-sX` (null/FIN/Xmas stealth variants).
 
 ```bash
 # Compare the two captures
@@ -214,31 +254,84 @@ docker exec -it cf-kali sh -c "echo '--- connect (-sT) ---'; tshark -r /tmp/scan
 
 ---
 
-## Part D — Detect & fix (Fri)
+## Part D — Detect & fix, like a defender (Fri)
 
 ### Detect the scan from the target's side
 ```bash
-docker exec -it cf-target sh -c "apt install -y tcpdump >/dev/null 2>&1; \
+docker exec -it cf-target sh -c "\
   timeout 30 tcpdump -nn -i eth0 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn' \
   | sed -E 's/.* IP ([0-9.]+)\\.[0-9]+ >.*/\\1/' | sort | uniq -c | sort -rn | head"
 ```
-Run this, then re-run a scan from Kali in another shell while it captures.
-- `timeout 30` — capture for 30 seconds then stop on its own.
+This runs on **cf-target** (the defender's side) and **blocks for 30 seconds** while it captures. You have to make the scan happen *during* that window, so you need **two shells**:
+
+- **Shell 1 — cf-target (the detector):** run the command above. It sits capturing for 30s.
+- **Shell 2 — cf-kali (the attacker):** within those 30s, fire the scan that Shell 1 is meant to catch:
+  ```bash
+  docker exec -it cf-kali nmap -sT -p1-1000 cf-target      # or -sS
+  ```
+When the 30s elapse, Shell 1 prints its result.
+
+What the command does, flag by flag:
+- `timeout 30` — capture for 30 seconds, then stop on its own.
 - `-nn` — don't resolve names/ports (faster, clearer).
 - `'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn'` — match packets where **only the SYN flag** is set (i.e. *initial* connection attempts) and **not** SYN,ACK replies. This is the fingerprint of a scan: many first-contact SYNs.
 - `sed -E 's/… ([0-9.]+)\.[0-9]+ >…/\1/'` — pull just the **source IP** out of each tcpdump line (dropping the port), so we can count per host. (The original draft counted `IP.port`, so every packet looked unique — this fixes it.)
-- `sort | uniq -c | sort -rn | head` — count and rank. **One source IP with a big count = a scanner.** That one IP is `cf-kali`.
+- `sort | uniq -c | sort -rn | head` — count and rank.
 
-### Fix / harden — reduce surface and rate-limit
-```bash
-docker exec -it cf-target sh -c "apt install -y nftables >/dev/null 2>&1; \
-  echo 'Concept only in a container: default-deny inbound, allow established, rate-limit new SYNs'"
+**How to validate the output.** You should see essentially one dominant line, e.g.:
 ```
-Containers don't own a full firewall the way a VM does, so treat this as a **design exercise**, not just commands. In `notes.md`, write the policy you *would* apply on a real host or management plane:
-1. **Default-deny** inbound; allow only the ports the service needs (here, 22).
-2. **Allow established/related** traffic back through.
-3. **Rate-limit new SYNs** per source so a scan trips a threshold.
-Then connect it to your world: how is this the same policy you'd design for a device's management plane, and where would the detection rule live?
+    999 172.18.0.3
+```
+- The **source IP is cf-kali's** (e.g. `172.18.0.3`) — on cf-target's `eth0` the scan's SYNs *arrive from* the attacker. Confirm it matches: `docker exec -it cf-kali hostname -I`.
+- The **count (~1000)** ≈ the number of ports the scan touched — a burst of first-contact SYNs in seconds.
+- **That single high-count line from one source IP *is* the detection.** Normal traffic looks nothing like it: one SSH login = 1 SYN; a `ping` is ICMP (no SYN at all, so it never appears). Hundreds of SYNs from one host in a short window = a port scan.
+- **No output at all?** No scan ran inside the 30s window — restart Shell 1 and fire Shell 2 faster.
+
+**One-shell variant** (capture to a file, scan, then read — no two-terminal timing race):
+```bash
+docker exec -d  cf-target sh -c "timeout 15 tcpdump -nn -i eth0 -w /tmp/detect.pcap 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn'"
+sleep 1
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target
+sleep 2
+docker exec -it cf-target sh -c "tcpdump -nn -r /tmp/detect.pcap 2>/dev/null | sed -E 's/.* IP ([0-9.]+)\\.[0-9]+ >.*/\\1/' | sort | uniq -c | sort -rn | head"
+```
+
+### Fix / harden — reduce the attack surface, then rate-limit
+The target only needs port 22; everything else should be refused, and even 22 shouldn't accept a flood of new connections. A container **can** run a real firewall if it has the `NET_ADMIN` capability (we gave cf-target `--cap-add=NET_ADMIN` for exactly this). Apply a minimal nftables policy:
+
+```bash
+docker exec -it cf-target sh -c "\
+  nft flush ruleset; \
+  nft add table inet filter; \
+  nft add chain inet filter input '{ type filter hook input priority 0; policy accept; }'; \
+  nft add rule inet filter input ct state established,related accept; \
+  nft add rule inet filter input tcp dport 22 ct state new limit rate 3/minute accept; \
+  nft add rule inet filter input tcp dport 22 ct state new drop; \
+  nft list ruleset"
+```
+- **allow established/related** — replies to connections *you* started still come back.
+- **rate-limit new SSH** — at most 3 new connections/minute are accepted; a scanner hammering port 22 trips this instantly.
+- **drop the excess** — new SYNs over the limit get no reply at all.
+
+(To firewall a port off entirely instead, just drop it: `nft add rule inet filter input tcp dport 22 ct state new drop`. Undo everything with `nft flush ruleset`.)
+
+### Validate the defence — re-attack and compare (the blue-team method)
+**Never trust a control until you've tested it.** You prove a defence works by running the *same attack* again and confirming the result changed the way you intended — a before/after.
+
+```bash
+# BEFORE the firewall — 22 answers, closed ports RST:
+docker exec -it cf-kali nmap -sS -p1-1000 cf-target
+#   22/tcp open ssh   ·   Not shown: 999 closed tcp ports (reset)
+
+# ...apply the nftables policy above, then RE-ATTACK the same way:
+docker exec -it cf-kali nmap -sS -p22 cf-target
+```
+What proves it worked:
+- **Port 22 flips from `open` → `filtered`** (or `open|filtered`). `filtered` means nmap got **no reply** — the firewall silently **dropped** the SYN instead of sshd answering `SYN,ACK`. That `open → filtered` change *is* the proof the drop/rate-limit is in force. (Add `-Pn` if nmap reports the host down once ICMP is filtered.)
+- **Re-run the detector** (the Shell-1 SYN-count command) during a fresh scan: with rate-limiting far fewer SYNs are accepted, and the scan is noticeably slower (nmap waits on the dropped ports) — the attack is blunted.
+- **Undo and confirm the baseline returns:** `docker exec -it cf-target nft flush ruleset`, then scan again → 22 is **`open`** once more. Getting the original behaviour back proves the *only* thing that changed was your control — a clean experiment.
+
+That's the learning loop's last two beats made real: you **broke** it (scanned), **detected** it (the SYN-count rule), **fixed** it (nftables), and **proved the fix** by re-attacking and watching `open → filtered`. "Prove the fix" is the step most people skip — an untested defence is a hope, not a control.
 
 ### Fully-isolated variant (optional, ties back to theory)
 ```bash
