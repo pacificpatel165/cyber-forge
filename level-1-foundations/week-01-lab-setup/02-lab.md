@@ -42,6 +42,31 @@ Every command below is followed by **what it means**, line by line.
 
 ---
 
+## Running the lab day-to-day (start / stop / reset)
+Part A **builds** the lab from scratch (first run). On later days you don't rebuild — you just start what's already there. Docker stops every container when Docker Desktop / WSL / the PC restarts, so after a reboot your boxes show as **Exited**, not gone — `docker start` brings them back. These are the only commands you need between sessions:
+
+```bash
+# START — create the network if it's missing, then start the two containers.
+#         The `|| { ... }` block only runs if `docker start` fails (i.e. the
+#         containers were removed), recreating them from your images.
+docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create cf-lab-net
+docker start cf-target cf-kali 2>/dev/null || {
+  docker run -d  --name cf-target --network cf-lab-net cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -D"
+  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW kalilinux/kali-rolling bash
+}
+docker ps
+
+# STOP — stop but KEEP the containers, so next time `docker start` just works.
+docker stop cf-kali cf-target
+
+# RESET — full teardown for a clean slate (Part A then rebuilds it from nothing).
+docker rm -f cf-kali cf-target && docker network rm cf-lab-net
+```
+- `cf-target:clean` is the image you froze with `docker commit`, so recreating the target is instant (tools already baked in).
+- `--cap-add=NET_ADMIN --cap-add=NET_RAW` on cf-kali give nmap its raw-socket privileges up front, so you never need `setcap` again.
+
+---
+
 ## Part A — Basic (Tue): stand up the two boxes on an isolated network
 
 ```bash
@@ -77,10 +102,17 @@ docker run -dit --name cf-kali --network cf-lab-net kalilinux/kali-rolling bash
 
 ```bash
 # 4) Install the tools you need inside Kali (first run only — the base image is minimal)
-docker exec -it cf-kali bash -c "apt update && apt install -y nmap tcpdump iproute2 dnsutils tshark"
+docker exec -it cf-kali bash -c "apt update && DEBIAN_FRONTEND=noninteractive apt install -y adduser iputils-ping nmap tcpdump iproute2 dnsutils tshark curl procps"
 ```
-- `docker exec -it cf-kali` — run a command **inside** the already-running `cf-kali`, interactively.
-- The tools: `nmap` (scanner), `tcpdump` (capture), `iproute2` (`ip` command), `dnsutils` (`dig`/`nslookup`), `tshark` (Wireshark's CLI, to read captures).
+- `docker exec -it cf-kali` — run a command **inside** the already-running `cf-kali`.
+- `DEBIAN_FRONTEND=noninteractive` — tells apt no human will answer prompts (silences the `debconf: unable to initialize frontend: Dialog` warnings).
+- The tools: `adduser` (provides `addgroup`, without which `tshark`/`wireshark-common` fails to configure), `iputils-ping` (the `ping` command — plain `ping` is a virtual package apt won't auto-pick), `nmap` (scanner), `tcpdump` (capture), `iproute2` (`ip` command), `dnsutils` (`dig`/`nslookup`; installs as `bind9-dnsutils`), `tshark` (Wireshark's CLI, to read captures), `curl` (for web labs later), `procps` (provides `pkill`/`ps`, used to stop the capture).
+
+> **If `nmap` prints `exec: /usr/lib/nmap/nmap: Operation not permitted`:** the Kali nmap binary carries file capabilities a default Docker container can't apply. Strip them once (you're root in the container, so nmap keeps the privileges it needs):
+> ```bash
+> docker exec -it cf-kali setcap -r /usr/lib/nmap/nmap
+> ```
+> Alternatively, recreate cf-kali with `--cap-add=NET_ADMIN --cap-add=NET_RAW` on its `docker run` line.
 
 ### Confirm the two boxes can see each other
 ```bash
@@ -139,9 +171,26 @@ docker exec -it cf-kali nmap -sT -p1-1000 cf-target
 docker exec -it cf-kali pkill tcpdump
 docker exec -it cf-kali tshark -r /tmp/scan.pcap -c 20
 ```
-- `pkill tcpdump` — stop the capture.
-- `tshark -r /tmp/scan.pcap` — **r**ead the saved capture; `-c 20` = first 20 packets.
-- What you're looking at: on an **open** port you'll see `SYN → SYN,ACK → ACK` (the handshake completes). On a **closed** port you'll see `SYN → RST`. You know TCP state machines cold — here you're watching a scanner drive them.
+- `pkill tcpdump` — stop the capture. (Needs `procps`; if you see `pkill: not found`, install it or stop tcpdump another way — the capture file is already written, so a missed `pkill` is harmless.)
+- `tshark -r /tmp/scan.pcap` — **r**ead the saved capture; `-c 20` = show only the **first 20 packets**. Drop `-c 20` to see them all (a 1000-port scan is ~2000 packets). `-c` limits the *display*, not the scan.
+- What you're looking at: on an **open** port you'll see `SYN → SYN,ACK → ACK` (the handshake completes). On a **closed** port you'll see `SYN → RST,ACK`. You know TCP state machines cold — here you're watching a scanner drive them.
+
+### Post-mortem: read the capture like a defender
+The whole point of a `.pcap` is that you can answer questions from it *after the fact* — exactly what a blue team does with an incident capture. Useful filters (`-Y` is a display filter):
+
+```bash
+# Every port that answered OPEN (its SYN,ACK reply) — the source port of each line IS the open port
+docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.flags.syn==1 && tcp.flags.ack==1" -T fields -e tcp.srcport
+# Only the port-22 conversation (the SSH handshake), start to finish
+docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.port==22"
+# Every CLOSED port (a RST reply)
+docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.flags.reset==1"
+# How many packets total (proves the scan hit far more than the 20 you displayed)
+docker exec -it cf-kali sh -c "tshark -r /tmp/scan.pcap | wc -l"
+```
+- **Open = SYN,ACK.** The single most useful filter above is the first one: it lists every port whose reply had *both* SYN and ACK set — that reply only comes from a service that is listening. On this target that's just `22`.
+- **Closed = RST,ACK.** A reset means "nothing here." **No reply at all** would mean *filtered* (a firewall silently dropping) — a third outcome worth knowing.
+- **Scan order is randomised.** nmap probes ports in parallel and shuffles the order, which is why you'll see 23, 443, 135, 995, 53, 445, 22, 110… rather than 1, 2, 3. That shuffling is itself a scan fingerprint a defender learns to spot.
 
 ---
 

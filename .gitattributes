@@ -1,0 +1,14 @@
+# Keep all text files LF in the repository, regardless of OS.
+# This prevents Windows CRLF from creeping in through the Windows->WSL sync.
+* text=auto eol=lf
+
+# Explicit: shell scripts and markdown are always LF
+*.sh   text eol=lf
+*.md   text eol=lf
+*.svg  text eol=lf
+
+# Treat these as binary (never touch line endings) if they ever appear
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.pcap binary

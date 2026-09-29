@@ -16,3 +16,4 @@ __pycache__/
 
 # Windows mark-of-the-web ADS files (created when copying from NTFS)
 *:Zone.Identifier
+sync-from-windows.sh
