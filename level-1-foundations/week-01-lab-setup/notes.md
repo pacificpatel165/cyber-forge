@@ -128,6 +128,7 @@ docker exec -it cf-kali tshark -r /tmp/scan.pcap -Y "tcp.flags.reset==1"     # c
 - **Closed** port: `SYN → RST,ACK`.  **Filtered**: no reply at all.
 - **Tell which scan ran** from nmap's summary: `-sT` prints `Not shown: 999 closed tcp ports (conn-refused)` (OS `connect()` said refused); `-sS` prints `(reset)` (nmap read the raw RST). Same "22 open" verdict, different mechanism.
 - `ttl=64` undecremented = same L2 segment (no router hop).
+- **Container MAC & IP are dynamic:** Docker assigns a random MAC + a pool IP at *creation* (`docker run`) — recreate a box and it gets a new MAC and maybe a new IP (whichever starts first tends to grab `.2`). `docker start` on a stopped box keeps them. So MAC/IP are ephemeral, not identities — key detection on **behaviour** (SYN burst), not address. Pin them if needed: `docker run --ip 172.18.0.10 --mac-address 02:42:...`.
 - `tshark: … cut short in the middle of a packet` = harmless; tcpdump was killed mid-write. Stop it cleanly (`timeout`/`kill -INT`) to avoid.
 
 ### Detect a scan from the TARGET's side (defender view)
@@ -139,23 +140,33 @@ docker exec -it cf-target sh -c "timeout 30 tcpdump -nn -i eth0 'tcp[tcpflags] &
 # Shell 2 — cf-kali (within the 30s): make the noise
 docker exec -it cf-kali nmap -sT -p1-1000 cf-target
 ```
-Validate: output is ~one line like `999 172.18.0.3` → **source IP = cf-kali** (confirm: `docker exec -it cf-kali hostname -I`), **count ≈ ports scanned**. That one high-count source IP *is* the detection (normal = 1 SYN per SSH login; ping is ICMP, no SYN). No output = no scan ran in the window. One-shell alt: capture to `-w /tmp/detect.pcap` detached, scan, then read the file (see 02-lab.md Part D).
+Validate: output is ~one line like `999 172.18.0.3` → **source IP = the attacker cf-kali** (never cf-target; confirm: `docker exec -it cf-kali hostname -I`, and note IPs vary per creation), **count ≈ ports scanned**. That one high-count source IP *is* the detection (normal = 1 SYN per SSH login; ping is ICMP, no SYN). No output = no scan ran in the window. One-shell alt: capture to `-w /tmp/detect.pcap` detached, scan, then read the file (see 02-lab.md Part D).
 
 ### Harden the target + validate the defence (needs `--cap-add=NET_ADMIN` on cf-target)
+Two rules for two purposes. Use the **plain drop** to prove enforcement (clean `open → filtered`); use the **rate-limit** to model the realistic control.
 ```bash
-# apply a firewall: allow established, rate-limit new SSH, drop the rest
+# STEP 1 — plain drop on 22 (clean demo: one probe -> filtered, every time)
+docker exec -it cf-target sh -c "nft flush ruleset; \
+  nft add table inet filter; \
+  nft add chain inet filter input '{ type filter hook input priority 0; policy accept; }'; \
+  nft add rule inet filter input tcp dport 22 drop"
+docker exec -it cf-kali nmap -sS -Pn -p22 cf-target      # -> 22/tcp filtered
+
+# STEP 2 — realistic rate-limit (keep SSH open, throttle floods) + counter to watch it
 docker exec -it cf-target sh -c "nft flush ruleset; \
   nft add table inet filter; \
   nft add chain inet filter input '{ type filter hook input priority 0; policy accept; }'; \
   nft add rule inet filter input ct state established,related accept; \
   nft add rule inet filter input tcp dport 22 ct state new limit rate 3/minute accept; \
-  nft add rule inet filter input tcp dport 22 ct state new drop"
-docker exec -it cf-target nft flush ruleset      # undo
+  nft add rule inet filter input tcp dport 22 ct state new counter drop"
+for i in $(seq 12); do docker exec cf-kali nmap -sS -Pn -p22 cf-target >/dev/null; done
+docker exec -it cf-target nft list ruleset               # drop counter > 0 = throttle engaged
+docker exec -it cf-target nft flush ruleset              # undo
 ```
 **Validate = re-attack and compare (blue-team method).** Never trust a control until you've tested it:
-- `nmap -sS -p22 cf-target` **before** → `22/tcp open`; **after the firewall** → `22/tcp filtered` (no reply = SYN dropped). The `open → filtered` change proves the drop works. Add `-Pn` if nmap calls the host down.
-- `flush ruleset` and scan again → back to `open` = clean experiment (only your control changed the result).
-- This is the loop's last two beats: **fix it** (nftables) then **prove the fix** (re-attack).
+- **Step 1 (plain drop):** `nmap -sS -Pn -p22 cf-target` **before** → `22/tcp open`; **after** → `22/tcp filtered` (no reply = SYN dropped). The `open → filtered` change proves the drop works. `flush ruleset` → back to `open` = clean experiment.
+- **Step 2 (rate-limit):** a single `-p22` scan can still show `open` — that's **expected, not a failure**. `limit rate 3/minute` has an implicit **burst of 5**, so the first ~5 new connections pass before throttling starts. Prove it with *volume*: hammer 12 connections, then a non-zero **drop `counter`** is the proof (more reliable than the open/filtered label, which depends where in the burst your probe landed).
+- This is the loop's last two beats: **fix it** (nftables) then **prove the fix** (re-attack + counter).
 
 ## 7. Gotchas we hit (symptom → fix)
 
@@ -170,14 +181,32 @@ docker exec -it cf-target nft flush ruleset      # undo
 | `tshark: command not found` (on host) | tshark + pcap live *inside* cf-kali | prefix with `docker exec -it cf-kali …` |
 | Containers gone after reboot | Docker restarted; no restart policy | `docker start …` or the START block in §1 |
 | Stray container after `docker run` by mistake | `run` makes a new container | `docker rm -f <name>`; use `exec` next time |
+| Rate-limit rule applied but `nmap -sS -p22` still shows `22/tcp open` | `limit rate 3/minute` has an implicit **burst of 5** — first ~5 single-port scans pass before throttling; the rule is working, just not tripped | for a clean `filtered`, use a **plain `tcp dport 22 drop`** rule; to see the rate-limit engage, send *volume* (`for i in $(seq 12)…`) and check a `counter` on the drop rule |
 
-## 8. Windows ⇄ WSL sync + git (line endings)
+## 8. Getting Claude's edits into the WSL repo + git (line endings)
 
+Two copies of the repo, synced **one direction only:**
+- **Windows** `C:\MyWorkSpace\AI-Projects\Cyber-Forge` (hyphen `AI-Projects`) — the folder Claude connects to and **writes edited files directly into**. This is the fresh source.
+- **WSL** `~/MyWorkSpace/AI_Projects/Cyber-Forge` (underscore `AI_Projects`, capital **C** — case-sensitive, must match exactly) — where git + Docker live. Downstream.
+
+**Pipeline (no tarball):** Claude writes files straight into the Windows tree via the desktop bridge and verifies each write stuck. You then pull Windows→WSL and push:
 ```bash
-# pull canonical repo Windows -> WSL (content-based, reliable across /mnt/c)
-rsync -avc --exclude '.git/' /mnt/c/MyWorkSpace/AI-Projects/Cyber-Forge/ ~/MyWorkSpace/AI_Projects/Cyber-Forge/
+cd ~/MyWorkSpace/AI_Projects/Cyber-Forge
+./sync-from-windows.sh                 # rsync -avc --exclude '.git/'  Windows -> WSL
+git add -A && git commit -m "..." && git push
 ```
-- Use `-avc` (**--checksum**), **not** `--update`: NTFS↔ext4 timestamps are unreliable across `/mnt/c`, so `--update` silently skips changed files.
-- Sync is **one-way only: Windows → WSL**. A reverse copy can stomp newer pushes.
-- Line endings: `.gitattributes` (`* text=auto eol=lf`) + `git config core.autocrlf input` keep the repo LF. If git shows many "modified" files with no visible change → `git add --renormalize .` once, then commit.
+`sync-from-windows.sh`:
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+rsync -avc --exclude '.git/' \
+  /mnt/c/MyWorkSpace/AI-Projects/Cyber-Forge/ \
+  "$HOME/MyWorkSpace/AI_Projects/Cyber-Forge/"
+```
+
+- **One direction: Windows → WSL only.** Claude keeps the Windows side fresh, so the pull is always safe. Don't hand-edit lab files in the WSL copy — they'd be overwritten on the next sync. Edit in Windows, or ask Claude.
+- Use `-avc` (**--checksum**), not `--update`: NTFS↔ext4 mtimes are unreliable across `/mnt/c`, so `--update` silently skips changed files.
+- **Path casing bites:** WSL is case-sensitive. `cyber-forge` ≠ `Cyber-Forge`. The earlier "didn't see changes" bug was partly a lowercase target that didn't exist, so writes vanished. Always the exact path above.
+- **Flaky reverter seen once:** a direct write to the Windows repo got restored to old content within ~2s (likely VS Code Remote-WSL stale buffer, or a background copy). Claude re-verifies writes and re-writes if clobbered; don't keep lab files open in an editor that mirrors to Windows.
+- Line endings: `.gitattributes` (`* text=auto eol=lf`) + `git config core.autocrlf input` keep the repo LF. Many "modified" files with no visible change → `git add --renormalize .` once, then commit.
 - Delete `:Zone.Identifier` files copied from NTFS: `find . -name '*:Zone.Identifier' -type f -delete` (already in `.gitignore`).
