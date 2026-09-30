@@ -278,12 +278,17 @@ What the command does, flag by flag:
 - `sed -E 's/… ([0-9.]+)\.[0-9]+ >…/\1/'` — pull just the **source IP** out of each tcpdump line (dropping the port), so we can count per host. (The original draft counted `IP.port`, so every packet looked unique — this fixes it.)
 - `sort | uniq -c | sort -rn | head` — count and rank.
 
-**How to validate the output.** You should see essentially one dominant line, e.g.:
+**How to validate the output.** You should see essentially one dominant line, e.g. (from a real run this session):
 ```
-    999 172.18.0.3
+   1000 172.18.0.2      <- the attacker's IP (cf-kali). YOURS MAY DIFFER — see note below.
+      1
 ```
-- The **source IP is the attacker's — cf-kali** (e.g. `172.18.0.3`), and **never cf-target's own IP** — the detector sees the scan SYNs *arriving from* the scanner. Confirm which IP is cf-kali: `docker exec -it cf-kali hostname -I`. (Container IPs are pool-assigned at creation, so cf-kali isn't always `.3` — read it, don't assume.)
-- The **count (~1000)** ≈ the number of ports the scan touched — a burst of first-contact SYNs in seconds.
+- The **source IP is the attacker's — cf-kali**, and **never cf-target's own IP** — the detector runs *on* cf-target and logs the scan SYNs *arriving from* the scanner, so the IP you see is whoever is knocking.
+- **Don't memorise `.2` or `.3`.** Container IPs are pool-assigned at creation and **swap between sessions**: this run cf-kali got `172.18.0.2` and cf-target `172.18.0.3`; a previous run was the reverse. Always look them up rather than assume:
+  - `docker network inspect cf-lab-net` — lists every container with its IP (see both at once), or
+  - `docker exec -it cf-kali hostname -I` — just cf-kali's.
+  Whatever cf-kali's IP is right now, *that's* the number the detector prints.
+- The **count (~1000)** ≈ the number of ports the scan touched — a burst of first-contact SYNs in seconds. (A `-p1-1000` scan → ~1000 SYNs; the stray `1` is a lone unrelated packet.)
 - **That single high-count line from one source IP *is* the detection.** Normal traffic looks nothing like it: one SSH login = 1 SYN; a `ping` is ICMP (no SYN at all, so it never appears). Hundreds of SYNs from one host in a short window = a port scan.
 - **No output at all?** No scan ran inside the 30s window — restart Shell 1 and fire Shell 2 faster.
 
@@ -296,10 +301,13 @@ sleep 2
 docker exec -it cf-target sh -c "tcpdump -nn -r /tmp/detect.pcap 2>/dev/null | sed -E 's/.* IP ([0-9.]+)\\.[0-9]+ >.*/\\1/' | sort | uniq -c | sort -rn | head"
 ```
 
-### Fix / harden — start with a clean block, then add the realistic rate-limit
-A container **can** run a real firewall if it has the `NET_ADMIN` capability (we gave cf-target `--cap-add=NET_ADMIN` for exactly this). We'll do this in two steps, because they teach two different things and only the first gives a clean pass/fail you can *see* with a single-port scan.
+### Fix / harden — apply a control, then immediately test it
+A container **can** run a real firewall if it has the `NET_ADMIN` capability (we gave cf-target `--cap-add=NET_ADMIN` for exactly this). We do it in two steps, and **each step is apply-then-validate in one place** — you never trust a control until you've re-attacked and seen the result change. Step 1 gives a clean on/off you can see with a single probe; Step 2 is the realistic production control.
 
-**Step 1 — a plain drop on 22 (the clean demo).** This drops *every* new SYN to port 22, no exceptions:
+#### Step 1 — plain drop on 22 (the clean demo)
+This drops *every* new SYN to port 22, no exceptions.
+
+**Apply it:**
 ```bash
 docker exec -it cf-target sh -c "\
   nft flush ruleset; \
@@ -310,9 +318,24 @@ docker exec -it cf-target sh -c "\
 ```
 - **`policy accept`** — everything is allowed by default; we only add one *deny*.
 - **`tcp dport 22 drop`** — any packet to port 22 is silently dropped (no reply). sshd never gets a chance to answer.
-- This is the version to use when you just want to *prove the firewall is enforcing*, because one probe to 22 gets no reply → `filtered`, every time.
 
-**Step 2 — the realistic control: rate-limit new SSH.** In production you don't hard-block SSH — you *keep it open for real logins* but throttle a flood. This is the more advanced rule:
+**Try it / validate — a clean `open → filtered`:**
+```bash
+# BEFORE (baseline): 22 answers, closed ports RST
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target
+#   22/tcp open ssh   ·   Not shown: 999 closed tcp ports (conn-refused)
+
+# ...apply the drop rule above, then RE-ATTACK the same way:
+docker exec -it cf-kali nmap -sT -p1-1000 cf-target      # (or -sS)
+#   22/tcp filtered ssh   <- no reply = the SYN was dropped
+```
+- **Port 22 flips `open` → `filtered`** — `filtered` means nmap got **no reply**; the firewall dropped the SYN instead of sshd answering `SYN,ACK`. That change *is* the proof. (Add `-Pn` if nmap otherwise calls the host down once inbound is filtered.)
+- **Undo → baseline returns:** `docker exec -it cf-target nft flush ruleset`, scan again → 22 is **`open`** once more. Getting the original behaviour back proves the *only* thing that changed was your control — a clean experiment.
+
+#### Step 2 — the realistic control: rate-limit new SSH
+In production you don't hard-block SSH — you *keep it open for real logins* but throttle a flood.
+
+**Apply it:**
 ```bash
 docker exec -it cf-target sh -c "\
   nft flush ruleset; \
@@ -325,36 +348,20 @@ docker exec -it cf-target sh -c "\
 ```
 - **allow established/related** — replies to connections *you* started still come back.
 - **rate-limit new SSH** — at most 3 new connections/minute are accepted...
-- **...but with an implicit *burst of 5*.** This is the gotcha: `limit rate 3/minute` lets the **first 5** new connections through *before* it starts throttling. A `-p22` scan sends only **one** SYN per run, so your first handful of single-port scans all land inside the burst and come back **`open`** — the rule is working, you just haven't given it enough traffic to trip. The `counter` on the drop rule lets you *watch* it engage (below).
+- **...but with an implicit *burst of 5*.** The gotcha: `limit rate 3/minute` lets the **first 5** new connections through before throttling. A `-p22` scan sends only **one** SYN per run, so your first handful of single-port probes all land inside the burst and show **`open`** — the rule is working, you just haven't given it enough traffic to trip.
 
-(Undo everything with `docker exec -it cf-target nft flush ruleset`.)
-
-### Validate the defence — re-attack and compare (the blue-team method)
-**Never trust a control until you've tested it.** You prove a defence works by running the *same attack* again and confirming the result changed the way you intended — a before/after.
-
-**Validate Step 1 (plain drop) — this is your clean `open → filtered`:**
+**Try it / validate — generate *volume*, then watch the counter:**
 ```bash
-# BEFORE the firewall — 22 answers, closed ports RST:
-docker exec -it cf-kali nmap -sS -p1-1000 cf-target
-#   22/tcp open ssh   ·   Not shown: 999 closed tcp ports (reset)
-
-# ...apply the Step-1 plain-drop rule, then RE-ATTACK:
-docker exec -it cf-kali nmap -sS -Pn -p22 cf-target
-#   22/tcp filtered ssh   <-- no reply = the SYN was dropped
-```
-- **Port 22 flips `open` → `filtered`.** `filtered` means nmap got **no reply** — the firewall silently dropped the SYN instead of sshd answering `SYN,ACK`. That change *is* the proof. (Keep `-Pn` on — once inbound is dropped, nmap may otherwise call the host down and skip the scan.)
-- **Undo and confirm the baseline returns:** `docker exec -it cf-target nft flush ruleset`, then scan again → 22 is **`open`** once more. Getting the original behaviour back proves the *only* thing that changed was your control — a clean experiment.
-
-**Validate Step 2 (rate-limit) — you must generate *volume*, not one probe.** A single `-p22` scan stays inside the burst and shows `open` — that is expected, not a failure. To see the limit actually engage, fire many new connections and watch the drop **counter** climb:
-```bash
-# apply the Step-2 rate-limit rule, then hammer port 22:
+# hammer port 22 with many new connections:
 for i in $(seq 12); do docker exec cf-kali nmap -sS -Pn -p22 cf-target >/dev/null; done
 docker exec -it cf-target nft list ruleset      # the 'counter' on the drop rule is now > 0
+#   ... tcp dport 22 ct state new counter packets 14 bytes 616 drop
 ```
-- The **first ~5** connections are accepted (burst) and show `open`; after that the counter starts incrementing and further probes come back `filtered`. **A non-zero drop counter is the proof** the rate-limit is in force — more reliable here than the `open`/`filtered` label, which depends on where in the burst your probe landed.
-- **Why not just use the rate-limit for the demo?** Because its whole point is to *allow some traffic* — so it can't give a clean on/off for one probe. Use the plain drop to prove enforcement; use the counter to prove throttling.
+- A single `-p22` scan showing `open` is **expected, not a failure** — that's the burst. Volume is what trips it.
+- The **first ~5** connections are accepted (burst); after that the drop **counter** climbs and further probes come back `filtered`. **A non-zero drop counter is the proof** the rate-limit is in force — more reliable than the `open`/`filtered` label, which depends on where in the burst your probe landed.
+- **Why not use the rate-limit for the clean demo?** Its whole point is to *allow some traffic*, so it can't give a crisp on/off for one probe. Plain drop proves enforcement; the counter proves throttling.
 
-That's the learning loop's last two beats made real: you **broke** it (scanned), **detected** it (the SYN-count rule), **fixed** it (nftables), and **proved the fix** — the plain drop shows `open → filtered`, the rate-limit shows a climbing drop counter. "Prove the fix" is the step most people skip — an untested defence is a hope, not a control.
+That's the learning loop's last two beats made real: you **broke** it (scanned), **detected** it (the SYN-count rule), **fixed** it (nftables), and **proved the fix** — Step 1 shows `open → filtered`, Step 2 shows a climbing drop counter. "Prove the fix" is the step most people skip — an untested defence is a hope, not a control.
 
 ### Fully-isolated variant (optional, ties back to theory)
 ```bash

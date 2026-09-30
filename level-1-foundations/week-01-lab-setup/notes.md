@@ -80,14 +80,19 @@ docker commit cf-kali  cf-kali:clean     # lifecycle START recreates cf-kali fro
 ## 4. Inspect the network
 
 ```bash
-# who's on the network + their IPs
+# FULL picture — subnet, gateway, and every container's IP + MAC in one JSON dump.
+# This is the source of truth for "which IP is cf-kali vs cf-target THIS session".
+docker network inspect cf-lab-net
+#   look at .IPAM.Config[].Subnet / .Gateway  and  .Containers{}.Name / .IPv4Address / .MacAddress
+
+# same info, trimmed to just the lines you want:
 docker network inspect cf-lab-net --format '{{range .Containers}}{{.Name}} = {{.IPv4Address}}{{"\n"}}{{end}}'
-# subnet + gateway (bridge IP = every container's default gateway, the .1)
 docker network inspect cf-lab-net --format '{{range .IPAM.Config}}{{.Subnet}} gw={{.Gateway}}{{end}}'
 # a container's own routing table / DNS
 docker exec -it cf-kali ip route                 # default via 172.18.0.1 dev eth0
 docker exec -it cf-target cat /etc/resolv.conf   # nameserver 127.0.0.11 (Docker embedded DNS)
 ```
+- **IPs are pool-assigned at creation and SWAP between sessions** (one run cf-kali=`.2`/cf-target=`.3`, the next reversed). Never hard-code `.2`/`.3` — read them from `docker network inspect` each session. The gateway (`.1`) is stable = the bridge = every container's default route.
 - Same-subnet traffic (cf-kali ↔ cf-target) is **switched** directly across the bridge, not routed via the gateway. Tell: `ttl=64` in ping replies = **0 router hops**. Off-subnet (internet) goes via `172.18.0.1`, which NATs it out.
 
 ## 5. See open / listening ports — three different views
@@ -140,7 +145,7 @@ docker exec -it cf-target sh -c "timeout 30 tcpdump -nn -i eth0 'tcp[tcpflags] &
 # Shell 2 — cf-kali (within the 30s): make the noise
 docker exec -it cf-kali nmap -sT -p1-1000 cf-target
 ```
-Validate: output is ~one line like `999 172.18.0.3` → **source IP = the attacker cf-kali** (never cf-target; confirm: `docker exec -it cf-kali hostname -I`, and note IPs vary per creation), **count ≈ ports scanned**. That one high-count source IP *is* the detection (normal = 1 SYN per SSH login; ping is ICMP, no SYN). No output = no scan ran in the window. One-shell alt: capture to `-w /tmp/detect.pcap` detached, scan, then read the file (see 02-lab.md Part D).
+Validate: output is ~one line like `1000 172.18.0.2` → **source IP = the attacker cf-kali**, never cf-target (the detector logs SYNs *arriving from* the scanner). **IPs swap per session** — this run cf-kali=`.2`/cf-target=`.3`, a prior run reversed — so read them, don't assume: `docker network inspect cf-lab-net` (both at once) or `docker exec -it cf-kali hostname -I`. **Count ≈ ports scanned** (`-p1-1000` → ~1000 SYNs). That one high-count source IP *is* the detection (normal = 1 SYN per SSH login; ping is ICMP, no SYN). No output = no scan ran in the window. One-shell alt: capture to `-w /tmp/detect.pcap` detached, scan, then read the file (see 02-lab.md Part D).
 
 ### Harden the target + validate the defence (needs `--cap-add=NET_ADMIN` on cf-target)
 Two rules for two purposes. Use the **plain drop** to prove enforcement (clean `open → filtered`); use the **rate-limit** to model the realistic control.
