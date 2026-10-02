@@ -51,7 +51,7 @@ Part A **builds** the lab from scratch (first run). On later days you don't rebu
 #         containers were removed), recreating them from your images.
 docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create --driver bridge cf-lab-net
 docker start cf-target cf-kali 2>/dev/null || {
-  docker run -d  --name cf-target --network cf-lab-net --cap-add=NET_ADMIN cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -D"
+  docker run -d  --name cf-target --network cf-lab-net --cap-add=NET_ADMIN cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd && sleep infinity"
   docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW cf-kali:clean bash
 }
 docker ps
@@ -83,13 +83,15 @@ docker run -d --name cf-target --network cf-lab-net --cap-add=NET_ADMIN ubuntu:2
   "apt update && apt install -y openssh-server iproute2 tcpdump nftables && mkdir -p /run/sshd && \
    echo 'root:labpass' | chpasswd && \
    sed -i 's/#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && \
-   /usr/sbin/sshd -D"
+   /usr/sbin/sshd && sleep infinity"
 ```
 - `docker run -d` — run a container in the background (**d**etached).
 - `--name cf-target` — name it so we can refer to it.
 - `--network cf-lab-net` — attach it to our lab network.
 - `ubuntu:22.04` — the image (Ubuntu 22.04). Debian-based, so `apt` works.
-- `bash -c "…"` — the command the container runs. It installs **everything cf-target needs for the whole week, up front** — `openssh-server` (the service), `iproute2` (`ss`), `tcpdump` (Part D capture), `nftables` (Part D firewall) — then sets root's password to `labpass`, allows root SSH login (lab only!), and starts `sshd -D` (SSH daemon, foreground so the container keeps running). No mid-lab `apt install` later.
+- `bash -c "…"` — the command the container runs. It installs **everything cf-target needs for the whole week, up front** — `openssh-server` (the service), `iproute2` (`ss`), `tcpdump` (Part D capture), `nftables` (Part D firewall) — then sets root's password to `labpass`, allows root SSH login (lab only!), and starts **`sshd` as a background service** followed by **`sleep infinity`** as the container's foreground process. No mid-lab `apt install` later.
+- **Why `sshd && sleep infinity` and not `sshd -D`?** Not about stoppability (`service ssh stop` can stop `sshd -D` too) — it's about **PID 1**. A container lives exactly as long as its PID 1, so if `sshd -D` *is* PID 1, stopping SSH by any means kills PID 1 → the whole box exits → scan shows *host down*, not *closed*. `sleep infinity` is a PID 1 that **isn't** the service, so sshd runs beside it and can be stopped/started while the box stays up — which is what makes the "stop the service → port goes `closed`" demo (practice Drill 3) work. (If "stop SSH = stop the box" is acceptable, `sshd -D` as PID 1 is the fine, standard single-service pattern; you'd `docker stop/start` instead.)
+- **Managing the service:** use the normal Ubuntu command — `docker exec cf-target service ssh stop` / `service ssh start` / `service ssh status`. Note **`systemctl` does NOT work in a container** (no systemd running as PID 1 → *"System has not been booted with systemd…"*); `service` works because it falls back to the SysV script `/etc/init.d/ssh`. Process-level alternative that always works: `pkill sshd` / `/usr/sbin/sshd`.
 - `--cap-add=NET_ADMIN` — lets the target run a real firewall (nftables) in Part D's harden step. Without it, `nft` can't modify the kernel's netfilter and the defence can't be applied.
 - Result: a real service listening on **port 22** — something for the scanner to find. (First start takes ~30s while apt installs; check with `docker logs cf-target`.)
 

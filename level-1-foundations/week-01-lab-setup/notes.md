@@ -31,8 +31,8 @@ Built from our working sessions. Everything runs on the WSL2 host unless it star
 # START — make the network if missing, then start (or recreate) both boxes
 docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create --driver bridge cf-lab-net
 docker start cf-target cf-kali 2>/dev/null || {
-  docker run -d  --name cf-target --network cf-lab-net cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -D"
-  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW kalilinux/kali-rolling bash
+  docker run -d  --name cf-target --network cf-lab-net --cap-add=NET_ADMIN cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd && sleep infinity"
+  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW cf-kali:clean bash
 }
 docker ps
 
@@ -44,6 +44,12 @@ docker rm -f cf-kali cf-target && docker network rm cf-lab-net
 ```
 - Containers go **Exited** (not gone) when Docker/WSL/PC restarts — `docker start` brings them back.
 - `>/dev/null 2>&1` throws away all output; only the **exit code** is used by `||` ("if inspect fails → create"). `bridge` is the default driver, so `--driver bridge` is optional but kept for clarity.
+- Recreate cf-target with `--cap-add=NET_ADMIN` (Part D firewall) and cf-kali from **`cf-kali:clean`** (tools intact), not the bare base image.
+- **sshd is a stoppable service**, not PID 1: the box is held up by `sleep infinity`, sshd runs beside it. Stop/start it *without* recreating the container:
+  - Ubuntu way: `docker exec cf-target service ssh stop` → 22 `closed`; `service ssh start` → `open`. (`service ssh status` to check.)
+  - Always-works way: `docker exec cf-target pkill sshd` / `docker exec cf-target /usr/sbin/sshd`.
+  - **`systemctl` does NOT work in a container** — no systemd as PID 1 (*"System has not been booted with systemd…"*). `service` works by falling back to `/etc/init.d/ssh`. Core "a container is not a VM / runs one process, no init" lesson.
+  - **Why `sleep infinity` at all?** Not because sshd can't be stopped otherwise — `service ssh stop` can stop even `sshd -D`. It's about **PID 1**: a container lives exactly as long as its PID 1. If `sshd -D` is PID 1, stopping it (any method) kills PID 1 → the whole container exits → scan shows *host down*, not *closed*. `sleep infinity` is just a PID 1 that **isn't** the service, so sshd can come/go while the box stays up. Rule: *don't make the thing you want to stop be PID 1.* (If "stop SSH = stop the box" is acceptable, `sshd -D` as PID 1 is fine — the standard single-service pattern, often with `tini` — and you `docker stop/start` instead.)
 
 ## 2. First-time build (from scratch)
 
@@ -52,10 +58,11 @@ docker rm -f cf-kali cf-target && docker network rm cf-lab-net
 docker network create --driver bridge cf-lab-net
 
 # target: Ubuntu running sshd on :22 (iproute2 so `ss` works; NET_ADMIN so nftables works in Part D)
+# sshd runs as a *service* beside `sleep infinity` (the PID-1 keep-alive) so it can be stopped/started.
 docker run -d --name cf-target --network cf-lab-net --cap-add=NET_ADMIN ubuntu:22.04 bash -c \
   "apt update && apt install -y openssh-server iproute2 tcpdump nftables && mkdir -p /run/sshd && \
    echo 'root:labpass' | chpasswd && \
-   sed -i 's/#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && /usr/sbin/sshd -D"
+   sed -i 's/#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && /usr/sbin/sshd && sleep infinity"
 
 # attacker: Kali, kept alive
 docker run -dit --name cf-kali --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW kalilinux/kali-rolling bash
@@ -186,6 +193,8 @@ docker exec -it cf-target nft flush ruleset              # undo
 | `tshark: command not found` (on host) | tshark + pcap live *inside* cf-kali | prefix with `docker exec -it cf-kali …` |
 | Containers gone after reboot | Docker restarted; no restart policy | `docker start …` or the START block in §1 |
 | Stray container after `docker run` by mistake | `run` makes a new container | `docker rm -f <name>`; use `exec` next time |
+| `rm /etc/ssh/sshd_config` didn't break SSH — port 22 still `open` | the *running* sshd read its config into memory at startup; deleting the file on disk doesn't touch the live daemon | stop the **service/process**, not the file: `service ssh stop` (or `pkill sshd`) → 22 `closed`; `service ssh start` → `open`. Requires sshd as a service (`sleep infinity` = PID 1), not `sshd -D` |
+| `systemctl stop ssh` → *"System has not been booted with systemd… Can't operate"* | containers have **no systemd as PID 1** (PID 1 = your `sleep infinity`); `systemctl` needs the systemd D-Bus | use `service ssh stop/start/status` (falls back to `/etc/init.d/ssh`) or `pkill sshd` + `/usr/sbin/sshd`. "A container is not a VM." |
 | Rate-limit rule applied but `nmap -sS -p22` still shows `22/tcp open` | `limit rate 3/minute` has an implicit **burst of 5** — first ~5 single-port scans pass before throttling; the rule is working, just not tripped | for a clean `filtered`, use a **plain `tcp dport 22 drop`** rule; to see the rate-limit engage, send *volume* (`for i in $(seq 12)…`) and check a `counter` on the drop rule |
 
 ## 8. Getting Claude's edits into the WSL repo + git (line endings)
