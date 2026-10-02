@@ -1,0 +1,5 @@
+# pytm-generated outputs
+out/
+.venv/
+plantuml.jar
+*.png

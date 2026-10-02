@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" font-family="ui-sans-serif,system-ui,Arial" font-size="13">
+  <rect x="0" y="0" width="900" height="580" fill="#0f172a"/>
+  <defs>
+    <marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/></marker>
+  </defs>
+  <style>
+    .t{fill:#e2e8f0;font-weight:700}.lbl{fill:#cbd5e1}.sub{fill:#94a3b8;font-size:11px}
+    .goal{fill:#3b1d2b;stroke:#f87171;stroke-width:2}
+    .or{fill:#1e293b;stroke:#7E22CE;stroke-width:1.5}
+    .leaf{fill:#16233b;stroke:#475569;stroke-width:1.2}
+    .edge{stroke:#64748b;stroke-width:1.4;fill:none;marker-end:url(#a)}
+    .ok{fill:#34d399;font-weight:700;font-size:11px}
+    .no{fill:#f87171;font-weight:700;font-size:11px}
+    .pill{font-size:10px;font-weight:700}
+  </style>
+
+  <text x="24" y="28" class="t" font-size="16">Attack tree — goal: push a malicious config to a production device</text>
+  <text x="24" y="48" class="sub">OR = any child works · AND = all children needed · trace each path to the control that blocks it</text>
+
+  <!-- goal -->
+  <rect class="goal" x="320" y="64" width="260" height="40" rx="8"/>
+  <text x="450" y="82" text-anchor="middle" class="lbl" font-weight="700">GOAL: push malicious config</text>
+  <text x="450" y="97" text-anchor="middle" class="sub">to a production SR Linux device</text>
+
+  <!-- three OR branches -->
+  <line class="edge" x1="450" y1="104" x2="160" y2="150"/>
+  <line class="edge" x1="450" y1="104" x2="450" y2="150"/>
+  <line class="edge" x1="450" y1="104" x2="740" y2="150"/>
+  <text x="300" y="128" class="sub">OR</text><text x="470" y="128" class="sub">OR</text><text x="610" y="128" class="sub">OR</text>
+
+  <!-- branch 1 -->
+  <rect class="or" x="40" y="150" width="240" height="40" rx="8"/>
+  <text x="160" y="168" text-anchor="middle" class="lbl">1 · make the AI propose a</text>
+  <text x="160" y="183" text-anchor="middle" class="lbl">harmful change</text>
+  <line class="edge" x1="160" y1="190" x2="95" y2="240"/>
+  <line class="edge" x1="160" y1="190" x2="235" y2="240"/>
+  <text x="110" y="214" class="sub">AND</text><text x="205" y="214" class="sub">OR</text>
+  <rect class="leaf" x="24" y="240" width="150" height="54" rx="6"/>
+  <text x="99" y="259" text-anchor="middle" class="sub">poison RAG (Chroma)</text>
+  <text x="99" y="273" text-anchor="middle" class="sub">reach :8000, no auth</text>
+  <text x="99" y="287" text-anchor="middle" class="sub">+ get it retrieved</text>
+  <rect class="leaf" x="186" y="240" width="150" height="54" rx="6"/>
+  <text x="261" y="259" text-anchor="middle" class="sub">forge telemetry so a</text>
+  <text x="261" y="273" text-anchor="middle" class="sub">bad fix looks correct</text>
+
+  <!-- branch 2 -->
+  <rect class="or" x="350" y="150" width="200" height="40" rx="8"/>
+  <text x="450" y="168" text-anchor="middle" class="lbl">2 · bypass the</text>
+  <text x="450" y="183" text-anchor="middle" class="lbl">approval gate</text>
+  <line class="edge" x1="450" y1="190" x2="405" y2="240"/>
+  <line class="edge" x1="450" y1="190" x2="505" y2="240"/>
+  <rect class="leaf" x="340" y="240" width="130" height="54" rx="6"/>
+  <text x="405" y="263" text-anchor="middle" class="sub">reach executor</text>
+  <text x="405" y="277" text-anchor="middle" class="sub">directly</text>
+  <rect class="leaf" x="486" y="240" width="130" height="54" rx="6"/>
+  <text x="551" y="263" text-anchor="middle" class="sub">compromise the</text>
+  <text x="551" y="277" text-anchor="middle" class="sub">approver (phish)</text>
+
+  <!-- branch 3 -->
+  <rect class="or" x="620" y="150" width="250" height="40" rx="8"/>
+  <text x="745" y="168" text-anchor="middle" class="lbl">3 · abuse the push</text>
+  <text x="745" y="183" text-anchor="middle" class="lbl">credential's blast radius</text>
+  <line class="edge" x1="745" y1="190" x2="745" y2="240"/>
+  <rect class="leaf" x="650" y="240" width="190" height="54" rx="6"/>
+  <text x="745" y="259" text-anchor="middle" class="sub">credential scoped too wide</text>
+  <text x="745" y="273" text-anchor="middle" class="sub">(local AAA can't do</text>
+  <text x="745" y="287" text-anchor="middle" class="sub">per-leaf scoping)</text>
+
+  <!-- verdict band -->
+  <line x1="24" y1="330" x2="876" y2="330" stroke="#334155" stroke-width="1"/>
+  <text x="24" y="352" class="t">Where does each path end?</text>
+
+  <rect x="24" y="366" width="412" height="70" rx="8" fill="#13312a" stroke="#34d399" stroke-width="1.5"/>
+  <text x="40" y="390" class="ok">BLOCKED — branches 1 &amp; 2</text>
+  <text x="40" y="410" class="sub">Every "make the AI lie" and "bypass" path still hits the</text>
+  <text x="40" y="424" class="sub">human approval gate (default-deny). The design holds. ✓</text>
+
+  <rect x="456" y="366" width="420" height="70" rx="8" fill="#3b1d2b" stroke="#f87171" stroke-width="1.5"/>
+  <text x="472" y="390" class="no">LEAKS PAST — branch 3</text>
+  <text x="472" y="410" class="sub">Over-scoped credential has no preventive control (scoping</text>
+  <text x="472" y="424" class="sub">impossible). Residual risk — compensated by gate + audit only.</text>
+
+  <text x="24" y="470" class="lbl" font-weight="700">The lesson:</text>
+  <text x="124" y="470" class="lbl">an attack tree shows not where you're strong, but the one path that reaches the goal</text>
+  <text x="24" y="488" class="lbl">without hitting a control. Naming that honestly (branch 3) is the senior move — the gate &amp; audit log are therefore load-bearing.</text>
+
+  <!-- legend -->
+  <g transform="translate(24,516)">
+    <rect class="goal" x="0" y="0" width="20" height="14" rx="3"/><text x="28" y="12" class="sub">attacker goal</text>
+    <rect class="or" x="150" y="0" width="20" height="14" rx="3"/><text x="178" y="12" class="sub">sub-goal (OR/AND)</text>
+    <rect class="leaf" x="330" y="0" width="20" height="14" rx="3"/><text x="358" y="12" class="sub">leaf (concrete action)</text>
+  </g>
+</svg>
