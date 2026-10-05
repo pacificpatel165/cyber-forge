@@ -14,8 +14,9 @@ Per our standing rule, all tool installs happen before the lab, not inline. Work
 
 ```bash
 cd ~/MyWorkSpace/AI_Projects/Cyber-Forge/level-1-foundations/week-02-threat-modelling/threat-model
-./setup.sh
+bash setup.sh
 ```
+> Run it with `bash setup.sh`, not `./setup.sh` — the repo lives on a Windows-synced tree where the Unix execute bit is stripped, so `bash` (which doesn't need it) is the reliable way. (Your `sync-from-windows.sh` also re-arms `+x` on every `.sh` after a sync, so `./setup.sh` works too once you've synced.)
 
 `setup.sh` installs the toolchain and smoke-tests it. What each piece is for:
 

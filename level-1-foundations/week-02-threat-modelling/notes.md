@@ -35,11 +35,12 @@
 ```bash
 # one-time install (installs graphviz, java, pandoc, pytm into .venv)
 cd ~/MyWorkSpace/AI_Projects/Cyber-Forge/level-1-foundations/week-02-threat-modelling/threat-model
-./setup.sh
+bash setup.sh          # bash, not ./ — Windows-synced tree strips the exec bit
 
 # every session
 . .venv/bin/activate
 ```
+- **Run scripts with `bash x.sh`, not `./x.sh`.** Files synced from Windows land `644` (no exec bit), so `./setup.sh` → *Permission denied*. `bash` doesn't need the bit. (`sync-from-windows.sh` also re-arms `+x` on every `.sh` recursively after a sync, so `./` works post-sync — but `bash` always works.)
 - **pytm** = threat-model-as-code (Python). **graphviz/`dot`** renders the DFD. **Java + plantuml.jar** only for `--seq`. **pandoc** turns the Markdown report into HTML.
 - **Threat Dragon** = the visual tool. Desktop app (no login, saves `.json` locally) is the easy path; Docker web version `docker run -d -p 8080:3000 threatdragon/threatdragon:v2` needs OAuth to save to GitHub.
 
