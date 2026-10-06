@@ -32,9 +32,13 @@ For **Threat Dragon** (the visual tool, Part A) install the desktop app on Windo
 
 ---
 
-## Part A — Basic (Tue): draw NetMind's DFD in Threat Dragon
+## Part A — Basic (Tue): the NetMind DFD in Threat Dragon
 
-**Goal:** turn the NetMind architecture into a data-flow diagram with explicit trust boundaries. Drawing it *is* the threat model's first question — "what are we building?"
+**Goal:** turn the NetMind architecture into a data-flow diagram with explicit trust boundaries — the threat model's first question, "what are we building?"
+
+> **Shortcut — import the ready-made model.** A complete model lives in this folder: `threat-model/netmind.td.json` (13 elements, the flows, 3 trust boundaries, and 9 seed STRIDE threats). In Threat Dragon: **Open existing threat model → netmind.td.json**. It was authored in the v1 format, so v2.4 migrates it on open (a one-time prompt) — then **Save** to store it as v2. If you import it, your Tuesday exercise shifts from *drawing* to **reviewing and extending**: check it against NetMind's real `component-diagram.md`, add the flow(s) or threat(s) I missed, and move the boundaries if you'd draw them differently. (Draw AstroLearn from scratch on Wednesday for the from-zero rep.)
+>
+> Prefer to build it yourself? Follow the steps below instead — that's the deeper rep.
 
 1. Open Threat Dragon → **Create a new threat model** → name it `NetMind write-back loop`. Fill the author/description, then **Add a new diagram → Data-Flow Diagram**.
 2. From the stencil on the left, place the elements. Use the shapes from the theory file:
