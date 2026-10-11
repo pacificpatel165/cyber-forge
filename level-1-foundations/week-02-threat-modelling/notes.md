@@ -24,7 +24,11 @@
 
 
 ### Follow-ups / questions for next week
-
+- Built a good understanding of STRIDE and how to use pytm.
+- Completed lab Part A and Part B; understood Part C but didn't do it hands-on.
+- Read `04-practice.md` and understood the questions, but didn't complete the practice session (too long for one sitting).
+- Skimmed `05-deep-dive.md` quickly; exploring all the linked sites needs more than one day.
+- Revisit these once I have more terminology and understanding (tracked in PROGRESS.md → "Revisit later").
 
 ---
 
@@ -56,6 +60,12 @@ python3 netmind_tm.py --json out/tm.json                         # dump the mode
 - Model = Python objects: `Boundary`, `Actor`, `Server`, `Datastore`, `Dataflow` (+ `Process`, `Lambda`, `ExternalEntity`, newer `LLM`).
 - Findings are **driven by element attributes** — `isHardened`, `isEncrypted`, `authenticatesSource`, `protocol`, `data`/`classification`. Change an attribute → the report changes. That's the "as code" value.
 - **The report is noisy on purpose** (500+ candidate findings from a CAPEC-style library). It's an INPUT. Your threat model = the filtered shortlist (on a boundary you care about + actually possible). Filtering is the skill.
+
+## 2a. Decode a pytm threat ID + read the report in order
+
+- A finding ID = **letters + number**. Letters = the attack **family** (the mechanism), from **CAPEC = Common Attack Pattern Enumeration and Classification**, MITRE's public attack-pattern catalogue. Number = **sequence index only** — *not* a priority (`INP34` is not worse than `INP09`). The real meaning is the **full name after the dash**.
+- Families in the NetMind report: **INP** inject malformed input · **AA** authentication abuse / impersonation · **AC** subvert access control / misuse function · **DE** deceptive interaction — read or alter data in transit / in the log · **DO** denial of service · **DS** reconnaissance / data leak · **HA** manipulate host resources (path traversal).
+- **Severity is the library's generic guess about the *pattern*, not about NetMind** — `SOAP Array Overflow` can show **High** on a gRPC collector with no SOAP. So **don't sort by severity first.** Order: (1) **possible here?** given the real protocol — kills most of the list; (2) **on a boundary I care about?**; (3) **de-dupe** the same code across many elements → one pattern; (4) **then** use severity to rank the survivors. The ~12 that survive = the real threat model.
 
 ## 3. STRIDE cheat-sheet
 

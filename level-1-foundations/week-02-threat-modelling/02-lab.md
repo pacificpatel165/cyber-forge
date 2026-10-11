@@ -92,6 +92,37 @@ Open `out/dfd.png` and `out/report.html` (from Windows: they're under the repo, 
 
 You'll end up with a dozen or so that matter. That shortlist, organised by STRIDE, is your real threat model — not the 500-line dump.
 
+### Decode a finding — what `INP09`, `DE04`, `AC01` actually mean
+
+Each threat ID has two parts, and **neither part is a priority**:
+
+- **The letters = the attack _family_** (the mechanism), taken from **CAPEC — the Common Attack Pattern Enumeration and Classification**, a public attack-pattern catalogue maintained by **MITRE**.
+- **The number = just a sequence index** inside that family. `INP09` only means "the 9th input-injection pattern in the list" — it is *not* a severity or a rank. `INP34` is not worse than `INP09`.
+- **The real meaning is always the full name after the dash.** `INP34 — SOAP Array Overflow` *is* the definition. Forget the code; read the words.
+
+The families that appear in the NetMind report:
+
+| Family | Mechanism (what it means) | Examples in your report |
+|---|---|---|
+| **INP** | Inject crafted / malformed input | INP09 LDAP Injection, INP10 Parameter Injection, INP21 DTD Injection, INP22 XML Attribute Blowup, INP34 SOAP Array Overflow |
+| **AA** | Authentication abuse — impersonation | AA02 Principal Spoof |
+| **AC** | Subvert access control / misuse functionality | AC01 Privilege Abuse, AC05 Content Spoofing, AC06 Using Malicious Files, AC09 Functionality Misuse |
+| **DE** | Deceptive interactions — read or alter data in transit / in the log | DE01 Interception, DE02 Double Encoding, DE03 Sniffing Attacks, DE04 Audit Log Manipulation |
+| **DO** | Denial of service — exhaust a component | DO01 Flooding, DO02 Excessive Allocation |
+| **DS** | Discover / collect information (reconnaissance) | DS01 Excavation, DS03 Footprinting, DS06 Data Leak |
+| **HA** | Manipulate host resources | HA01 Path Traversal |
+
+### Read the report in the right order — severity is the *last* filter, not the first
+
+`Severity` (Very Low → Very High) is the **library's generic rating of the pattern in the abstract** — it knows nothing about NetMind. `SOAP Array Overflow` can read **High** on a gRPC collector that has no SOAP interface at all. So never sort by severity and start at the top; you'll burn the day on impossible "High" findings. Triage in this order instead:
+
+1. **Possible here?** Given the element's real protocol/tech, could this even happen? (No LDAP anywhere → drop every LDAP Injection.) This one filter kills most of the list.
+2. **On a boundary you care about?** Keep what sits on the AI layer, the human-approval gate, the device management plane, or the write-back path.
+3. **De-duplicate** — the same code on 9 elements is *one* pattern to consider, not 9 findings.
+4. **Only now** use severity, to order the survivors.
+
+What's left — about a dozen findings, each relabelled in STRIDE and pinned to a boundary — is your real threat model. (Those are the seed threats already in `netmind.td.json`.)
+
 **Make it enforce itself (optional, strong for your portfolio):** add a one-line CI job that runs `python3 netmind_tm.py --list` on every push, so a change to the model that introduces a new element is visible in the diff. This is "threat model as code" doing what a diagram on a wiki never can.
 
 ---

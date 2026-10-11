@@ -46,3 +46,10 @@ Weave AI/ML through every level (it's his edge, and ties to his NetMind project)
 - **Depth for a senior.** Explain the mechanism, not just the definition; surface architect-level trade-offs.
 - **He commits the code.** Unless writing directly to his machine, deliver files for him to review and commit.
 - Keep prose tight; he reads fast.
+
+## How each week is built (from Week 2 feedback, Oct 2026)
+- **Small → medium → advanced.** Each week opens with small, quick practicals that give fast wins (5–15 min steps, each with a clear "you should see this" result). Only then medium, then advanced. Real-project work (e.g. NetMind) comes after confidence is built — not as the first exercise of a new topic.
+- **Full names, not just acronyms.** Spell out every abbreviation on first use (e.g. CAPEC = Common Attack Pattern Enumeration and Classification).
+- **Questions:** answers sit hidden under each level (Basic / Mid / Advanced) in a collapsible `<details>` block — not all at the bottom. See `templates/03-questions.md`.
+- **Right-size `04-practice.md` and `05-deep-dive.md`** so each fits one sitting. Mark extra links/rooms as "optional — revisit later" instead of making them required.
+- **Revisit is normal.** Anything closed early goes into PROGRESS.md → "Revisit later" with a natural revisit point.
