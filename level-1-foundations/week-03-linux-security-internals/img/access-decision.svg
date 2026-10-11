@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="300" viewBox="0 0 860 300" font-family="monospace">
+  <rect width="860" height="300" fill="#0d1117"/>
+  <text x="430" y="34" fill="#e6edf3" font-size="18" text-anchor="middle">Linux: "is this allowed?" — the four checks, in order</text>
+  <g font-size="13">
+    <rect x="24"  y="70" width="180" height="150" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="114" y="96"  fill="#58a6ff" text-anchor="middle">1. Identity</text>
+    <text x="114" y="124" fill="#8b949e" text-anchor="middle">UID / GID</text>
+    <text x="114" y="146" fill="#c9d1d9" text-anchor="middle">root = UID 0</text>
+    <text x="114" y="176" fill="#6e7681" text-anchor="middle">who is the</text>
+    <text x="114" y="194" fill="#6e7681" text-anchor="middle">process?</text>
+
+    <rect x="236" y="70" width="180" height="150" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="326" y="96"  fill="#58a6ff" text-anchor="middle">2. Permission bits</text>
+    <text x="326" y="124" fill="#c9d1d9" text-anchor="middle">rwx  rwx  rwx</text>
+    <text x="326" y="144" fill="#8b949e" text-anchor="middle">user grp other</text>
+    <text x="326" y="176" fill="#6e7681" text-anchor="middle">r=4 w=2 x=1</text>
+    <text x="326" y="194" fill="#6e7681" text-anchor="middle">first class wins</text>
+
+    <rect x="448" y="70" width="180" height="150" rx="8" fill="#161b22" stroke="#f0883e"/>
+    <text x="538" y="96"  fill="#f0883e" text-anchor="middle">3. Special bits</text>
+    <text x="538" y="124" fill="#c9d1d9" text-anchor="middle">SUID  SGID  sticky</text>
+    <text x="538" y="144" fill="#8b949e" text-anchor="middle">4000  2000  1000</text>
+    <text x="538" y="176" fill="#f0883e" text-anchor="middle">SUID: run as</text>
+    <text x="538" y="194" fill="#f0883e" text-anchor="middle">file owner (root!)</text>
+
+    <rect x="660" y="70" width="176" height="150" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="748" y="96"  fill="#58a6ff" text-anchor="middle">4. Capabilities</text>
+    <text x="748" y="124" fill="#8b949e" text-anchor="middle">root, split up</text>
+    <text x="748" y="146" fill="#c9d1d9" text-anchor="middle">CAP_NET_RAW ...</text>
+    <text x="748" y="176" fill="#6e7681" text-anchor="middle">least privilege</text>
+    <text x="748" y="194" fill="#6e7681" text-anchor="middle">getcap / setcap</text>
+  </g>
+  <text x="430" y="258" fill="#8b949e" font-size="13" text-anchor="middle">Privilege escalation = one of boxes 3 or 4 left loose.  Audit:  find / -perm -4000   +   getcap -r /</text>
+  <text x="430" y="282" fill="#6e7681" font-size="12" text-anchor="middle">Elevation of Privilege (the E in STRIDE), made concrete.</text>
+</svg>

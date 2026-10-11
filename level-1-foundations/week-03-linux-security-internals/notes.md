@@ -1,0 +1,86 @@
+# Week 3 · Linux security internals — my notes
+
+<!-- Personal capture at the top: fill these in your own words as you go.
+     Reference sections are below the line. -->
+
+## My capture
+
+### What I learned (in my own words)
+
+
+### The two audit commands I never want to forget
+1.
+2.
+
+### The Part C privilege leak — in one sentence (what the real bug was)
+
+
+### What broke / gotchas (mine)
+
+
+### Follow-ups / questions for next week
+
+
+---
+
+# Reference
+
+## 1. Setup (throwaway container)
+
+```bash
+docker run -it --rm --name cf-linux ubuntu:22.04 bash   # --rm = self-deletes, reset by re-running
+bash setup.sh                                           # installs tools, creates user 'alice'
+```
+- Nothing persists — break it freely, exit + re-run to reset.
+- `bash setup.sh`, not `./setup.sh` (Windows sync strips the execute bit).
+
+## 2. The access decision — the four pieces
+
+| Piece | What it is | Read it with |
+| --- | --- | --- |
+| Identity | UID / GID (root = UID 0; name is cosmetic) | `id`, `/proc/<pid>/status` |
+| Permission bits | `rwx` for user/group/other; octal r=4 w=2 x=1 | `ls -l`, `stat -c '%A %a'` |
+| Special bits | SUID 4000 (`s` owner-x), SGID 2000 (`s` group-x), sticky 1000 (`t`) | `ls -l` |
+| Capabilities | root split into ~40 pieces (e.g. `CAP_NET_RAW`) | `getcap -r /`, `setcap` |
+
+- First matching class wins: if you're the owner, only owner bits apply (group membership doesn't add).
+
+## 3. The commands that matter
+
+```bash
+find / -perm -4000 -type f 2>/dev/null   # every SUID binary (privilege lead #1)
+find / -perm /6000 -type f 2>/dev/null   # SUID + SGID
+getcap -r / 2>/dev/null                  # file capabilities (privilege lead #2 — most people forget this)
+cat /proc/<pid>/status | grep -E 'Uid|Gid|CapEff'   # a process's credentials
+lsof -p <pid>                            # its open files/sockets
+strace -f -e trace=execve,setuid <cmd>   # its system calls (packet capture for the kernel)
+chmod u-s <file>                         # remove SUID — highest-value hardening action
+setcap -r <file>                         # remove a capability
+```
+
+## 4. SUID — real vs effective UID
+
+- SUID-root binary run by alice: **ruid=1000 (alice), euid=0 (root)**. The **effective** UID decides power.
+- Good SUID code drops privilege with `setuid(getuid())` after its one task (`demo/runlog_fixed.c`).
+- The classic bug: **SUID + run a program by name + inherited PATH** → caller swaps in their own program → runs as root (`demo/runlog.c`). Fix: remove SUID, or call by absolute path + scrub env.
+
+## 5. Harden-by-design
+
+- `nosuid` mount on `/home`, `/tmp` → SUID ignored there (planted SUID can't escalate).
+- `NoNewPrivileges=yes` (systemd) / `no_new_privs` → children can't gain privilege.
+- Prefer a **capability** (`setcap cap_net_bind_service+ep`) over SUID for "bind low port" etc.
+- Audit with an **allow-list baseline** (`demo/suid_audit.sh`), not a deny-list — flag every outlier.
+
+## 6. STRIDE + AI/ML tie-in
+
+- A loose SUID bit **is** the **E** in STRIDE (Elevation of Privilege) — concrete, not abstract.
+- auditd logs `execve`/`setuid` → stable per-host baseline → a new SUID binary or an odd caller is a high-signal anomaly (UEBA). Feeds the Level 3 SIEM + agentic-SOC build. This week = designing that sensor.
+
+## 7. Gotchas
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `./setup.sh` → Permission denied | Windows sync strips execute bit | `bash setup.sh` |
+| `find ... -perm -4000` prints nothing as non-root | fine — some paths need root to stat | run as root in the container |
+| SUID bit set but program still "not root" | binary drops privilege, or `/` mounted `nosuid`, or `no_new_privs` | check mount opts; read the code |
+| `getcap -r /` empty on minimal image | stock image has no capability files | expected; test with your own `setcap` binary |

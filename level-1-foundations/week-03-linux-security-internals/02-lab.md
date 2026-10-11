@@ -1,0 +1,224 @@
+# Week 3 · Linux security internals — Lab
+
+> **Everything runs in a throwaway Ubuntu container you own.** Nothing touches your real Windows Subsystem for Linux (WSL) setup, and a reset takes seconds. No external targets, no network attacks — this week is about *seeing* how Linux grants privilege and *auditing* it like a defender.
+>
+> Each step is a 5–15 minute block with a clear **"you should see this"** result, like Week 1. Do Part A first for quick wins; only then move down the ladder.
+
+![Linux access decision: identity → permission bits → special bits → capabilities](img/access-decision.svg)
+
+---
+
+## Set up the throwaway box (one time, ~5 min)
+
+From your WSL Ubuntu (where Docker runs):
+
+```bash
+# A disposable Ubuntu container. --rm means it deletes itself on exit.
+# Nothing here is persistent, so you can break it freely and re-run to reset.
+docker run -it --rm --name cf-linux ubuntu:22.04 bash
+```
+
+Inside the container, install the few tools we need (the base image is minimal):
+
+```bash
+apt-get update -qq && apt-get install -y -qq \
+  libcap2-bin gcc strace lsof file sudo nano >/dev/null && echo "tools ready"
+```
+
+Create an unprivileged user to experiment as — because "what can a *normal* user do?" is the whole question:
+
+```bash
+useradd -m -s /bin/bash alice && echo "alice created"
+```
+
+> **You should see:** `tools ready` and `alice created`. To reset at any time: `exit` the container and re-run the `docker run` line — you're back to a clean box.
+>
+> Run `bash setup.sh` instead if you prefer: it does all of the above. (Use `bash setup.sh`, not `./setup.sh` — the Windows-synced tree strips the execute bit.)
+
+---
+
+## Part A — Basic (Tue): watch the permission bits decide (quick wins)
+
+### A1. The bits change the answer (~10 min)
+
+```bash
+# As root, make a file alice does not own
+echo "top secret" > /root/secret.txt
+chmod 600 /root/secret.txt          # owner (root) read-write, nobody else
+
+# Try to read it AS alice
+su - alice -c 'cat /root/secret.txt'
+```
+> **You should see:** `Permission denied`. Alice is "other" here, and the "other" bits are `---`.
+
+```bash
+# Now loosen just the "other read" bit and try again
+chmod 604 /root/secret.txt
+su - alice -c 'cat /root/secret.txt'
+```
+> **You should see:** `top secret`. One bit (the `4` = read-for-other) changed the kernel's answer. Put it back: `chmod 600 /root/secret.txt`.
+
+### A2. Read the special bits in `ls -l` (~5 min)
+
+```bash
+ls -l /usr/bin/passwd /usr/bin/sudo
+```
+> **You should see:** an **`s`** where the owner's `x` would be: `-rwsr-xr-x root root ... /usr/bin/passwd`. That `s` is the **SUID (Set User ID)** bit — this is why a normal user can run `passwd` and have it edit root-owned `/etc/shadow`.
+
+### A3. The sticky bit protects `/tmp` (~5 min)
+
+```bash
+ls -ld /tmp
+```
+> **You should see:** `drwxrwxrwt` — the trailing **`t`** is the **sticky bit**. World-writable, but you can only delete your *own* files. Prove it:
+
+```bash
+su - alice -c 'echo hi > /tmp/alice_file'      # alice creates a file in /tmp
+useradd -m bob
+su - bob -c 'rm -f /tmp/alice_file; echo "exit: $?"'
+ls -l /tmp/alice_file
+```
+> **You should see:** bob's `rm` reports a non-zero exit / "Operation not permitted", and `alice_file` still exists. The sticky bit did that.
+
+### A4. Find every SUID binary on the box — one command (~10 min)
+
+This is the single most useful audit command of the week:
+
+```bash
+find / -perm -4000 -type f 2>/dev/null
+```
+> **You should see:** a short list — `passwd`, `sudo`, `su`, `mount`, `chsh`, `chfn`, `gpasswd`, `newgrp`. **`-perm -4000`** means "the SUID bit is set." Each of these runs as root when you call it. On a real box, an entry you *don't* recognise here is your first privilege-escalation lead.
+
+Now the capability equivalent:
+
+```bash
+getcap -r / 2>/dev/null
+```
+> **You should see:** little or nothing on this minimal image — that's fine. `getcap -r` recursively lists files that hold **Linux capabilities** (root's powers, split into pieces). On a real host this is the *second* place privilege hides, and most people forget to check it.
+
+---
+
+## Part B — Intermediate (Wed): build the thing, then watch it from inside (~45 min)
+
+### B1. Build your own SUID program and feel what it does (~15 min)
+
+The `demo/whoami_suid.c` file in this folder is a tiny program that just prints the UID it's running as. Compile it, make it SUID-root, and run it as alice:
+
+```bash
+cd /root
+cp /path/to/demo/whoami_suid.c .    # or paste it in with: nano whoami_suid.c
+gcc whoami_suid.c -o whoami_suid
+chown root:root whoami_suid
+chmod 4755 whoami_suid              # 4000 = SUID, 755 = rwxr-xr-x
+ls -l whoami_suid                   # note the 's'
+cp whoami_suid /usr/local/bin/
+
+# Run it as alice
+su - alice -c 'id -u; /usr/local/bin/whoami_suid'
+```
+> **You should see:** `id -u` prints `1000` (alice's real UID), but the program reports **effective UID 0 (root)**. Same user, same shell — the SUID bit alone flipped the program's privilege. That's the mechanism behind every SUID privilege escalation.
+
+### B2. A capability instead of SUID (least privilege) (~10 min)
+
+```bash
+# Give a copy of 'ping' only the one capability it needs, no SUID, no root
+cp /bin/ping /root/myping 2>/dev/null || cp "$(command -v ping)" /root/myping
+chmod 755 /root/myping
+setcap cap_net_raw+ep /root/myping
+getcap /root/myping
+```
+> **You should see:** `/root/myping cap_net_raw=ep`. The binary can now craft raw packets **without being SUID-root** — it holds exactly one of root's powers, not all of them. This is the right way to grant privilege; compare it to the all-or-nothing SUID in B1.
+
+### B3. Watch a process from the inside (~20 min)
+
+Start a long-running process and inspect it three ways:
+
+```bash
+sleep 600 &
+PID=$!
+cat /proc/$PID/status | grep -E 'Uid|Gid|CapEff'   # its credentials, from the kernel
+ls -l /proc/$PID/fd                                 # its open file descriptors
+lsof -p $PID 2>/dev/null | head                     # the same, human-readable
+```
+> **You should see:** the `Uid:` line (real/effective/saved/filesystem UIDs), a `CapEff:` hex mask (its effective capabilities), and the open-files list. `/proc/<pid>/` is the kernel's own view of any process, as plain files.
+
+Now **trace the system calls** of the SUID program — watch it cross the user/kernel boundary:
+
+```bash
+su - alice -c 'strace -f -e trace=setuid,setgid,execve /usr/local/bin/whoami_suid' 2>&1 | grep -E 'execve|setuid|getuid' | head
+```
+> **You should see:** the `execve(...)` that started it, and the UID-related calls. `strace` is a packet capture for the kernel boundary — every request the program makes is visible. This is how you prove *what* a suspicious binary actually does.
+
+---
+
+## Part C — Advanced (Thu): a misconfiguration leaks privilege — spot it, then fix it (~30 min)
+
+Small scope, your own container: you'll plant one classic misconfiguration, see *why* it's dangerous, then remove it. The point is recognition and the fix — not an attack playbook.
+
+### C1. Plant the misconfiguration
+
+A SUID-root program that runs another command **by name** (not full path) trusts the caller's `PATH` — and that's the flaw. `demo/runlog.c` is such a program: as root, it calls `system("cat /var/log/app.log")` while SUID. Build it:
+
+```bash
+cd /root
+gcc demo/runlog.c -o runlog        # or paste runlog.c with nano
+chown root:root runlog && chmod 4755 runlog
+cp runlog /usr/local/bin/
+touch /var/log/app.log
+```
+
+### C2. See why it's dangerous (as alice)
+
+Because the program calls `cat` **without a full path**, alice can put her *own* `cat` earlier in `PATH`. In a real escalation that "cat" would be a shell; here, to keep it purely educational, alice's version just prints which identity the SUID program handed it:
+
+```bash
+su - alice -c '
+  mkdir -p /home/alice/evil
+  printf "#!/bin/bash\necho \"[demo] this ran as EUID=\$(id -u) — a real attacker would spawn a shell here\"\n" > /home/alice/evil/cat
+  chmod +x /home/alice/evil/cat
+  PATH=/home/alice/evil:$PATH /usr/local/bin/runlog
+'
+```
+> **You should see:** `[demo] this ran as EUID=0 ...`. Alice got **root-level code execution** out of a program that was only supposed to read a log. The bug was never "cat" — it was **SUID + trusting PATH**. This single pattern is behind a large share of real Linux privilege escalations.
+
+### C3. Fix it three ways (defence)
+
+```bash
+# Fix 1 (best): the program shouldn't be SUID at all if it doesn't need to be
+chmod u-s /usr/local/bin/runlog
+ls -l /usr/local/bin/runlog        # the 's' is gone -> no longer runs as root
+
+# Fix 2 (code-level, for real software): call programs by absolute path and
+#        scrub the environment. A fixed source is in demo/runlog_fixed.c.
+# Fix 3 (defence-in-depth): mount /home and /tmp noexec so planted binaries can't run.
+```
+> **You should see:** after `chmod u-s`, re-running the C2 block prints `EUID=1000` (or just fails) — the privilege leak is closed because the binary no longer runs as root. **Removing an unnecessary SUID bit is the highest-value Linux hardening action there is.**
+
+---
+
+## Part D — Detect & fix, like a defender (Fri): your first audit script (~30 min)
+
+`demo/suid_audit.sh` is a read-only auditor: it lists every SUID/SGID file and every file capability, and flags the ones that aren't on a known-good baseline. Run it:
+
+```bash
+cp demo/suid_audit.sh /usr/local/bin/ && chmod +x /usr/local/bin/suid_audit.sh
+bash /usr/local/bin/suid_audit.sh
+```
+> **You should see:** a clean table of SUID/SGID binaries and capabilities, with your planted `runlog`/`whoami_suid` flagged as **NOT in baseline** (if you left them). That flag is exactly what a hardening check or a nightly job should raise.
+
+**Harden, then prove it:**
+
+```bash
+# Remove the two demo binaries you planted, then re-audit
+rm -f /usr/local/bin/runlog /usr/local/bin/whoami_suid
+bash /usr/local/bin/suid_audit.sh
+```
+> **You should see:** the flagged lines are gone — the box is back to a known-good set. You just did the full defender loop: **enumerate → spot the outlier → remove it → prove it's gone.**
+
+This script is your first piece of automation for the `linux-hardening-lab` repo (your Level 1 portfolio project). Commit it.
+
+---
+
+## What "good" looks like this week
+
+You can look at any Linux box and, in two commands, list everything that can run as root (`find / -perm -4000` and `getcap -r /`), explain *why* each one is there, and spot the one that shouldn't be. That is the core instinct of Linux privilege-escalation defence, and it's the foundation for the real escalation work in Level 3.

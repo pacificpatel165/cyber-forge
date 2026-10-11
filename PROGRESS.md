@@ -6,7 +6,7 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | --- | --- | --- | --- | --- | --- |
 | 1 | 01 | Build and isolate the lab | Done | Yes | 2026-10-02 |
 | 1 | 02 | Threat modelling and attacker mindset | Done (revisit later) | Yes | 2026-10-11 |
-| 1 | 03 | Linux security internals | Not started | No | |
+| 1 | 03 | Linux security internals | In progress | Yes | 2026-10-11 |
 
 _Status values: Not started / In progress / Done. Add rows as you go._
 
