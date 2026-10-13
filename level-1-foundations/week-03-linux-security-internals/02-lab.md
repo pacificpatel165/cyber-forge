@@ -10,6 +10,8 @@
 
 ## Set up the throwaway box (one time, ~5 min)
 
+> **Fastest path:** from this week's folder run **`bash start-lab.sh`** — it launches the disposable container with this folder mounted read-only at `/lab`, and auto-removes it when you `exit`. Then inside: `bash /lab/setup.sh` and `cp -r /lab/demo ~/demo`. The manual steps below do the same thing by hand.
+
 From your WSL Ubuntu (where Docker runs):
 
 ```bash
@@ -31,7 +33,7 @@ Create an unprivileged user to experiment as — because "what can a *normal* us
 useradd -m -s /bin/bash alice && echo "alice created"
 ```
 
-> **You should see:** `tools ready` and `alice created`. To reset at any time: `exit` the container and re-run the `docker run` line — you're back to a clean box.
+> **You should see:** `tools ready` and `alice created`. To reset at any time: `exit` the container (it self-destructs) and run `bash start-lab.sh` again — you're back to a clean box in seconds.
 >
 > Run `bash setup.sh` instead if you prefer: it does all of the above. (Use `bash setup.sh`, not `./setup.sh` — the Windows-synced tree strips the execute bit.)
 
