@@ -44,7 +44,7 @@ Weave AI/ML through every level (it's his edge, and ties to his NetMind project)
 - **Legal only.** Labs run on machines he owns or platforms that grant permission (TryHackMe, HTB, deliberately vulnerable apps). Never scan or attack his employer's network, his ISP, or any public IP. No malware, real exploits against third parties, or anything illegal.
 - **Current over dated.** Prefer industry-relevant, modern material; web-search and cite when facts could have changed.
 - **Depth for a senior.** Explain the mechanism, not just the definition; surface architect-level trade-offs.
-- **He commits the code.** Unless writing directly to his machine, deliver files for him to review and commit.
+- **He commits the code, from WSL.** Files are written to the Windows repo; Prashant works in WSL (Ubuntu). So **every commit instruction must start with `bash sync-from-windows.sh`** (Windows → WSL), then `git add` / `git commit` / `git push origin main`. Always include the sync line — never propose git steps without it.
 - Keep prose tight; he reads fast.
 
 ## How each week is built (from Week 2 feedback, Oct 2026)
@@ -53,4 +53,5 @@ Weave AI/ML through every level (it's his edge, and ties to his NetMind project)
 - **Questions:** answers sit hidden under each level (Basic / Mid / Advanced) in a collapsible `<details>` block — not all at the bottom. See `templates/03-questions.md`.
 - **Right-size `04-practice.md` and `05-deep-dive.md`** so each fits one sitting. Mark extra links/rooms as "optional — revisit later" instead of making them required.
 - **Revisit is normal.** Anything closed early goes into PROGRESS.md → "Revisit later" with a natural revisit point.
+- **Show state before AND after every change.** Each lab step that changes something (a `chmod`, `chown`, `setcap`, install, move) is wrapped with a verification command on both sides — e.g. `ls -l` before and after a `chmod`, `getcap` before and after `setcap` — so the learner literally sees what changed, not just the final state. Prefer a command that reveals *why* (e.g. `namei -l <path>` to show every directory in a path) over a bare success message.
 - **Disposable lab per hands-on week.** Any week that *modifies a system* (installs packages, creates users, changes permissions, privilege work) runs inside a throwaway `--rm` container — never on the real WSL host — so breakage is free and cleanup is `exit`. Ship a `start-lab.sh` in the week folder (copy `templates/start-lab.sh`): it launches the container with the week folder mounted read-only at `/lab` and auto-removes on exit. Weeks that only produce artifacts with no system risk (e.g. Week 2's pytm/Threat Dragon paper lab, which just makes a `.venv` + `out/`) do **not** need a container; Week 1 is already container-based. Don't retrofit those.

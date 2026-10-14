@@ -84,4 +84,6 @@ setcap -r <file>                         # remove a capability
 | `find ... -perm -4000` prints nothing as non-root | fine — some paths need root to stat | run as root in the container |
 | SUID bit set but program still "not root" | binary drops privilege, or `/` mounted `nosuid`, or `no_new_privs` | check mount opts; read the code |
 | SUID binary doesn't flip after copying it | `cp` **strips** set-user-ID on the new file (safety) | copy with `install -m 4755` or `cp -p`; `ls -l` the *exact file executed* to confirm the `s` |
+| World-readable file (604) still `Permission denied` for another user | you need **execute (traverse) on every directory in the path**; the parent dir (e.g. `/root` = `drwx------`) blocks entry | put the file where the user can traverse (`/srv`, `/tmp`), or `chmod o+x` the dir; diagnose with `namei -l <path>` |
+| `find /tmp -perm -1000 -type f` returns nothing | the **sticky bit is a *directory* attribute**; on a file it's meaningless/ignored | see it with `ls -ld /tmp`; list sticky dirs with `find / -type d -perm -1000 2>/dev/null` |
 | `getcap -r /` empty on minimal image | stock image has no capability files | expected; test with your own `setcap` binary |

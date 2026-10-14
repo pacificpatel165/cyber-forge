@@ -24,7 +24,7 @@ Inside the container, install the few tools we need (the base image is minimal):
 
 ```bash
 apt-get update -qq && apt-get install -y -qq \
-  libcap2-bin gcc strace lsof file sudo nano >/dev/null && echo "tools ready"
+  libcap2-bin gcc strace lsof file sudo nano iputils-ping >/dev/null && echo "tools ready"
 ```
 
 Create an unprivileged user to experiment as — because "what can a *normal* user do?" is the whole question:
@@ -44,21 +44,26 @@ useradd -m -s /bin/bash alice && echo "alice created"
 ### A1. The bits change the answer (~10 min)
 
 ```bash
-# As root, make a file alice does not own
-echo "top secret" > /root/secret.txt
-chmod 600 /root/secret.txt          # owner (root) read-write, nobody else
+# Put the file in /srv (a world-traversable dir), NOT /root — see the note below for why.
+echo "top secret" > /srv/secret.txt
+ls -l /srv/secret.txt               # BEFORE: -rw-r--r-- (default)
+chmod 600 /srv/secret.txt           # owner (root) read-write, nobody else
+ls -l /srv/secret.txt               # AFTER : -rw------- — verify the change actually took
 
 # Try to read it AS alice
-su - alice -c 'cat /root/secret.txt'
+su - alice -c 'cat /srv/secret.txt'
 ```
 > **You should see:** `Permission denied`. Alice is "other" here, and the "other" bits are `---`.
 
 ```bash
 # Now loosen just the "other read" bit and try again
-chmod 604 /root/secret.txt
-su - alice -c 'cat /root/secret.txt'
+chmod 604 /srv/secret.txt
+ls -l /srv/secret.txt               # AFTER : -rw----r-- — the other-read bit is now on
+su - alice -c 'cat /srv/secret.txt'
 ```
-> **You should see:** `top secret`. One bit (the `4` = read-for-other) changed the kernel's answer. Put it back: `chmod 600 /root/secret.txt`.
+> **You should see:** `top secret`. One bit (the `4` = read-for-other) changed the kernel's answer. Put it back: `chmod 600 /srv/secret.txt`.
+>
+> **Gotcha worth the detour — why not `/root`?** If you run this in `/root`, alice is denied *even at 604*. Reading a file also needs **execute ("traverse") permission on every directory in its path**, and `/root` is `drwx------` (no `x` for others), so alice can't even enter it — the file's own bits never get consulted. See the whole path at once: compare **`namei -l /root/secret.txt`** with **`namei -l /srv/secret.txt`** and look at the directory rows. That rule — `x` on a directory means "may enter" — is one of the most-missed facts in Linux permissions.
 
 ### A2. Read the special bits in `ls -l` (~5 min)
 
@@ -82,6 +87,8 @@ ls -l /tmp/alice_file
 ```
 > **You should see:** bob's `rm` reports a non-zero exit / "Operation not permitted", and `alice_file` still exists. The sticky bit did that.
 
+> **Note — the sticky bit lives on the *directory*, not on files.** That's why `ls -ld /tmp` (the `-d` shows the directory itself) is where you see the `t`, and why `find /tmp -perm -1000 -type f` finds *nothing* — a sticky bit on a file is meaningless and the kernel ignores it. To list the sticky **directories** on the box, search for directories instead: `find / -type d -perm -1000 2>/dev/null` (you'll see `/tmp`, `/var/tmp`, …).
+
 ### A4. Find every SUID binary on the box — one command (~10 min)
 
 This is the single most useful audit command of the week:
@@ -96,7 +103,7 @@ Now the capability equivalent:
 ```bash
 getcap -r / 2>/dev/null
 ```
-> **You should see:** little or nothing on this minimal image — that's fine. `getcap -r` recursively lists files that hold **Linux capabilities** (root's powers, split into pieces). On a real host this is the *second* place privilege hides, and most people forget to check it.
+> **You should see:** at least `/usr/bin/ping cap_net_raw=ep` (setup installs `ping`, the textbook capability example). `getcap -r` recursively lists files that hold **Linux capabilities** (root's powers, split into pieces). On a real host this is the *second* place privilege hides, and most people forget to check it.
 
 ---
 
@@ -107,12 +114,12 @@ getcap -r / 2>/dev/null
 The `demo/whoami_suid.c` file in this folder is a tiny program that just prints the UID it's running as. Compile it, make it SUID-root, and run it as alice:
 
 ```bash
-cd /root
-cp /path/to/demo/whoami_suid.c .    # or paste it in with: nano whoami_suid.c
+cd ~/demo                           # the demo sources you copied in via start-lab.sh
 gcc whoami_suid.c -o whoami_suid
-chown root:root whoami_suid
+ls -l whoami_suid                   # BEFORE: -rwxr-xr-x, no 's' yet
+chown root:root whoami_suid         # owner = root — this is what makes SUID mean "root"
 chmod 4755 whoami_suid              # 4000 = SUID, 755 = rwxr-xr-x
-ls -l whoami_suid                   # note the 's'
+ls -l whoami_suid                   # AFTER : -rwsr-xr-x — the 's' appeared
 install -m 4755 whoami_suid /usr/local/bin/   # 'install' keeps the SUID bit (plain cp strips it!)
 ls -l /usr/local/bin/whoami_suid               # confirm the 's' is on the exact file alice runs
 
