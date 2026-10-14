@@ -132,35 +132,75 @@ su - alice -c 'id -u; /usr/local/bin/whoami_suid'
 
 ### B2. A capability instead of SUID (least privilege) (~10 min)
 
+First, the **tool mechanics** on a copy of `ping` (grant → show → remove a capability):
+
 ```bash
-# Give a copy of 'ping' only the one capability it needs, no SUID, no root
-command -v ping >/dev/null || apt-get install -y -qq iputils-ping   # minimal image has no ping
-cp "$(command -v ping)" ~/myping
-chmod 755 /root/myping
-setcap cap_net_raw+ep /root/myping
-getcap /root/myping
+command -v ping >/dev/null || apt-get install -y -qq iputils-ping
+cp "$(command -v ping)" /usr/local/bin/myping
+getcap /usr/local/bin/myping          # (empty) — the copy carries no capability
+setcap cap_net_raw+ep /usr/local/bin/myping
+getcap /usr/local/bin/myping          # cap_net_raw=ep  — one power granted
+setcap -r /usr/local/bin/myping       # -r removes ALL capabilities (the flag you were hunting for)
+getcap /usr/local/bin/myping          # (empty) again
 ```
-> **You should see:** `/root/myping cap_net_raw=ep`. The binary can now craft raw packets **without being SUID-root** — it holds exactly one of root's powers, not all of them. This is the right way to grant privilege; compare it to the all-or-nothing SUID in B1.
+> `setcap` grants, `getcap` shows, `setcap -r` removes. (`remcap`/`delcap` don't exist.)
+
+Now **prove a capability actually gates an action.** Network capabilities won't show it *inside Docker* (see the caveat below), so we use `cap_dac_override` — "bypass file-permission checks" — which containers don't relax. Make a file only root may read, then grant a copy of `cat` the one capability that lets it read anyway:
+
+```bash
+# A file only root can read:
+echo "classified" > /srv/rootonly.txt
+chown root:root /srv/rootonly.txt
+chmod 600 /srv/rootonly.txt
+ls -l /srv/rootonly.txt                 # -rw------- root root
+
+# A reader binary to carry ONE capability (a copy of cat; the copy has no capability):
+cp "$(command -v cat)" /usr/local/bin/mycat
+getcap /usr/local/bin/mycat             # (empty)
+
+su - alice -c '/usr/local/bin/mycat /srv/rootonly.txt'   # WITHOUT cap -> Permission denied
+setcap cap_dac_override+ep /usr/local/bin/mycat
+getcap /usr/local/bin/mycat             # cap_dac_override=ep
+su - alice -c '/usr/local/bin/mycat /srv/rootonly.txt'   # WITH cap    -> prints "classified"
+setcap -r /usr/local/bin/mycat
+su - alice -c '/usr/local/bin/mycat /srv/rootonly.txt'   # removed     -> Permission denied again
+```
+> **You should see:** alice reads root's `600` file **only while `mycat` holds `cap_dac_override`**. That is a capability doing its job — one scoped power, granted to one file, no SUID and no root. Compare it to B1's SUID, which hands over *all* of root at once. This is also the capability from Advanced question **A3**: `cap_dac_override` bypasses **every** file-permission check, so a binary holding it can read `/etc/shadow` or overwrite `/etc/sudoers` — "almost root."
+>
+> **Container caveat (a real lesson, not a bug).** `cap_net_raw` (ping) and `cap_net_bind_service` (bind a port <1024) **can't** be demonstrated inside this Docker container, because Docker relaxes the kernel: `cat /proc/sys/net/ipv4/ping_group_range` is wide open and `cat /proc/sys/net/ipv4/ip_unprivileged_port_start` is `0` (no port is privileged), and `/proc/sys` is read-only so you can't tighten them. Those capabilities work on a **bare host or a full VM** (that's what `demo/bind80.c` is for). File-permission capabilities like `cap_dac_override` aren't affected by those sysctls, so they prove the point reliably anywhere. The takeaway — **a container's privilege model is not the host's** — is itself core to the Level 4 container-security weeks.
+>
+> **Also remember:** test as `alice`, not root (root holds every capability, so a root run can never show a file capability mattering); and copying a binary **strips its capabilities**, exactly as it strips SUID.
 
 ### B3. Watch a process from the inside (~20 min)
 
 Start a long-running process and inspect it three ways:
 
 ```bash
-sleep 600 &
-PID=$!
-cat /proc/$PID/status | grep -E 'Uid|Gid|CapEff'   # its credentials, from the kernel
-ls -l /proc/$PID/fd                                 # its open file descriptors
+sleep 600 &          # a harmless process that just sleeps 10 min; & runs it in the BACKGROUND so you get your prompt back
+PID=$!               # $! = PID (process ID) of the most recent background job; save it so we can target it
+echo "inspecting PID $PID"
+cat /proc/$PID/status | grep -E 'Uid|Gid|CapEff'   # 1) its credentials, from the kernel
+ls -l /proc/$PID/fd                                 # 2) its open file descriptors (files + sockets)
 lsof -p $PID 2>/dev/null | head                     # the same, human-readable
+kill $PID            # clean up (or it exits on its own after 10 min / when you leave the container)
 ```
-> **You should see:** the `Uid:` line (real/effective/saved/filesystem UIDs), a `CapEff:` hex mask (its effective capabilities), and the open-files list. `/proc/<pid>/` is the kernel's own view of any process, as plain files.
+> **What you're actually doing:** `sleep` is only a stand-in for a *live* process to practise on (600 is just "long enough to poke at"). The skill is the three ways to interrogate **any** running process from the outside — in real work you'd point these at `sshd`, a web server, or a suspicious process.
+>
+> **Reading the output:** `Uid: 0 0 0 0` = real / effective / saved / filesystem UID, all root (you launched it as root). `CapEff: ...a80425fb` = its effective capability bitmask (root's default set here). In `/proc/$PID/fd`, `0 1 2` are stdin/stdout/stderr pointing at your terminal (`/dev/pts/0`); in `lsof`, `txt` is the executable itself, `mem` are shared libraries mapped in, and `cwd`/`rtd` are its current and root directories.
 
-Now **trace the system calls** of the SUID program — watch it cross the user/kernel boundary:
+**What `strace` is.** A program can't touch files, the network, or its own identity directly — it must *ask the kernel* through a **system call** (syscall). `strace` sits between the program and the kernel and prints every syscall, with its arguments and its result. See it on a normal command first:
 
 ```bash
-su - alice -c 'strace -f -e trace=setuid,setgid,execve /usr/local/bin/whoami_suid' 2>&1 | grep -E 'execve|setuid|getuid' | head
+strace -e trace=openat cat /etc/hostname 2>&1 | head
 ```
-> **You should see:** the `execve(...)` that started it, and the UID-related calls. `strace` is a packet capture for the kernel boundary — every request the program makes is visible. This is how you prove *what* a suspicious binary actually does.
+> You'll see `openat(...)` lines — `cat` asking the kernel to open files (libraries, then `/etc/hostname`). The flags: `-e trace=openat` filters to one syscall family (otherwise you'd get hundreds of lines); `2>&1` is needed because strace prints to **stderr**; `head` just trims. That's the whole idea — a live window on the user/kernel boundary.
+
+Now point it at the SUID program:
+
+```bash
+su - alice -c 'strace -e trace=execve,setuid,setgid /usr/local/bin/whoami_suid' 2>&1 | grep -E 'execve|setuid|setgid'
+```
+> **You should see:** just the `execve(...)` and **no `setuid` line** — correct, and two lessons in one: (1) a SUID program never *calls* `setuid()`; the kernel does the privilege change itself during `execve`, because of the SUID bit. (2) You also **can't use strace-as-alice to watch it actually become root** — when an unprivileged user traces (ptraces) a SUID binary, the kernel **disables the SUID** on purpose, so a user can't attach to a root program and hijack it. Under strace it runs as plain alice. To see the real `euid 0`, run it **without** strace, the way you did in B1. (That "tracing drops SUID" rule is itself a security control worth knowing.)
 
 ---
 
