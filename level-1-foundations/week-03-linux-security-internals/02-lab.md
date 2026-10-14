@@ -167,7 +167,16 @@ su - alice -c '/usr/local/bin/mycat /srv/rootonly.txt'   # removed     -> Permis
 ```
 > **You should see:** alice reads root's `600` file **only while `mycat` holds `cap_dac_override`**. That is a capability doing its job — one scoped power, granted to one file, no SUID and no root. Compare it to B1's SUID, which hands over *all* of root at once. This is also the capability from Advanced question **A3**: `cap_dac_override` bypasses **every** file-permission check, so a binary holding it can read `/etc/shadow` or overwrite `/etc/sudoers` — "almost root."
 >
-> **Container caveat (a real lesson, not a bug).** `cap_net_raw` (ping) and `cap_net_bind_service` (bind a port <1024) **can't** be demonstrated inside this Docker container, because Docker relaxes the kernel: `cat /proc/sys/net/ipv4/ping_group_range` is wide open and `cat /proc/sys/net/ipv4/ip_unprivileged_port_start` is `0` (no port is privileged), and `/proc/sys` is read-only so you can't tighten them. Those capabilities work on a **bare host or a full VM** (that's what `demo/bind80.c` is for). File-permission capabilities like `cap_dac_override` aren't affected by those sysctls, so they prove the point reliably anywhere. The takeaway — **a container's privilege model is not the host's** — is itself core to the Level 4 container-security weeks.
+> **Container caveat (a real lesson, not a bug).** `cap_net_raw` (ping) and `cap_net_bind_service` (bind a port <1024) **can't** be demonstrated inside this Docker container, because Docker relaxes the kernel: `cat /proc/sys/net/ipv4/ping_group_range` is wide open and `cat /proc/sys/net/ipv4/ip_unprivileged_port_start` is `0` (no port is privileged), and `/proc/sys` is read-only so you can't tighten them. Those capabilities work on a **bare host or a full VM** (that's what `demo/bind80.c` is for). On a real host (where `ip_unprivileged_port_start` is `1024`) the port demo gates correctly:
+>
+> ```bash
+> # Run this on a bare Linux host or a full VM, NOT inside this container:
+> gcc demo/bind80.c -o bind80 && sudo install -m 755 bind80 /usr/local/bin/bind80
+> sudo -u nobody /usr/local/bin/bind80                     # FAILS: bind port 80 FAILED: Permission denied
+> sudo setcap cap_net_bind_service+ep /usr/local/bin/bind80
+> sudo -u nobody /usr/local/bin/bind80                     # OK: bound privileged port 80
+> sudo setcap -r /usr/local/bin/bind80                     # FAILS again
+> ``` File-permission capabilities like `cap_dac_override` aren't affected by those sysctls, so they prove the point reliably anywhere. The takeaway — **a container's privilege model is not the host's** — is itself core to the Level 4 container-security weeks.
 >
 > **Also remember:** test as `alice`, not root (root holds every capability, so a root run can never show a file capability mattering); and copying a binary **strips its capabilities**, exactly as it strips SUID.
 
@@ -213,39 +222,48 @@ Small scope, your own container: you'll plant one classic misconfiguration, see 
 A SUID-root program that runs another command **by name** (not full path) trusts the caller's `PATH` — and that's the flaw. `demo/runlog.c` is such a program: as root, it calls `system("cat /var/log/app.log")` while SUID. Build it:
 
 ```bash
-cd /root
-gcc demo/runlog.c -o runlog        # or paste runlog.c with nano
-chown root:root runlog && chmod 4755 runlog
-cp runlog /usr/local/bin/
+cd ~/demo
+gcc runlog.c -o runlog
+chown root:root runlog
+chmod 4755 runlog
+ls -l runlog                       # -rwsr-xr-x root root — SUID-root; note the 's'
+install -m 4755 runlog /usr/local/bin/runlog
 touch /var/log/app.log
 ```
 
-### C2. See why it's dangerous (as alice)
+### C2. First the normal behaviour, then the hijack (as alice)
 
-Because the program calls `cat` **without a full path**, alice can put her *own* `cat` earlier in `PATH`. In a real escalation that "cat" would be a shell; here, to keep it purely educational, alice's version just prints which identity the SUID program handed it:
+```bash
+# Normal: alice runs it with a normal PATH — it just cats the (empty) log, as intended.
+su - alice -c '/usr/local/bin/runlog; echo "exit $?"'
+```
+> **You should see:** nothing from the log (it's empty) and `exit 0` — the program doing its intended job.
+
+Now the attack. Because `runlog` calls `cat` **by name** while running as root, alice can put her *own* `cat` earlier in `PATH`; to keep it educational hers only prints which identity it was handed (a real attacker would spawn a root shell):
 
 ```bash
 su - alice -c '
   mkdir -p /home/alice/evil
-  printf "#!/bin/bash\necho \"[demo] this ran as EUID=\$(id -u) — a real attacker would spawn a shell here\"\n" > /home/alice/evil/cat
+  printf "#!/bin/bash\necho \"[demo] I ran as EUID=\$(id -u) — a real attacker would spawn a root shell here\"\n" > /home/alice/evil/cat
   chmod +x /home/alice/evil/cat
   PATH=/home/alice/evil:$PATH /usr/local/bin/runlog
 '
 ```
-> **You should see:** `[demo] this ran as EUID=0 ...`. Alice got **root-level code execution** out of a program that was only supposed to read a log. The bug was never "cat" — it was **SUID + trusting PATH**. This single pattern is behind a large share of real Linux privilege escalations.
+> **You should see:** `[demo] I ran as EUID=0 ...`. Alice got **root-level code execution** out of a program meant only to read a log. The bug was never "cat" — it was **SUID + trusting PATH**, the pattern behind a large share of real Linux privilege escalations.
 
-### C3. Fix it three ways (defence)
+### C3. Fix it, then PROVE it's closed
 
 ```bash
-# Fix 1 (best): the program shouldn't be SUID at all if it doesn't need to be
-chmod u-s /usr/local/bin/runlog
-ls -l /usr/local/bin/runlog        # the 's' is gone -> no longer runs as root
+ls -l /usr/local/bin/runlog        # BEFORE: -rwsr-xr-x (has the 's')
+chmod u-s /usr/local/bin/runlog    # Fix 1 (best): drop the SUID bit it never needed
+ls -l /usr/local/bin/runlog        # AFTER : -rwxr-xr-x (no 's')
 
-# Fix 2 (code-level, for real software): call programs by absolute path and
-#        scrub the environment. A fixed source is in demo/runlog_fixed.c.
-# Fix 3 (defence-in-depth): mount /home and /tmp noexec so planted binaries can't run.
+# Re-run the EXACT same hijack — it must no longer be root:
+su - alice -c 'PATH=/home/alice/evil:$PATH /usr/local/bin/runlog'
 ```
-> **You should see:** after `chmod u-s`, re-running the C2 block prints `EUID=1000` (or just fails) — the privilege leak is closed because the binary no longer runs as root. **Removing an unnecessary SUID bit is the highest-value Linux hardening action there is.**
+> **You should see:** `[demo] I ran as EUID=1000 ...` — alice's `cat` still runs, but now as **alice**, not root. The leak is closed because the program no longer runs as root. **Removing an unnecessary SUID bit is the single highest-value Linux hardening action.**
+>
+> **Two more fixes (defence in depth):** call programs by **absolute path** and scrub the environment (`demo/runlog_fixed.c` does both), and mount `/home` and `/tmp` **`noexec`** so a planted binary can't execute at all.
 
 ---
 
@@ -254,7 +272,7 @@ ls -l /usr/local/bin/runlog        # the 's' is gone -> no longer runs as root
 `demo/suid_audit.sh` is a read-only auditor: it lists every SUID/SGID file and every file capability, and flags the ones that aren't on a known-good baseline. Run it:
 
 ```bash
-cp demo/suid_audit.sh /usr/local/bin/ && chmod +x /usr/local/bin/suid_audit.sh
+install -m 755 ~/demo/suid_audit.sh /usr/local/bin/suid_audit.sh
 bash /usr/local/bin/suid_audit.sh
 ```
 > **You should see:** a clean table of SUID/SGID binaries and capabilities, with your planted `runlog`/`whoami_suid` flagged as **NOT in baseline** (if you left them). That flag is exactly what a hardening check or a nightly job should raise.
