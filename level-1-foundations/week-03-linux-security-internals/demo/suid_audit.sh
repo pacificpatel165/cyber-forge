@@ -8,7 +8,9 @@ set -euo pipefail
 BASELINE="/usr/bin/passwd /usr/bin/sudo /usr/bin/su /usr/bin/mount /usr/bin/umount
 /usr/bin/chsh /usr/bin/chfn /usr/bin/gpasswd /usr/bin/newgrp /usr/bin/pkexec
 /usr/lib/dbus-1.0/dbus-daemon-launch-helper /usr/lib/openssh/ssh-keysign
-/usr/bin/fusermount3 /usr/bin/fusermount"
+/usr/bin/fusermount3 /usr/bin/fusermount
+/usr/bin/chage /usr/bin/expiry /usr/bin/crontab /usr/bin/wall /usr/bin/ssh-agent /usr/bin/write
+/usr/sbin/pam_extrausers_chkpwd /usr/sbin/unix_chkpwd"
 
 # Normalise the baseline to a single space-delimited line so matching works
 # regardless of the newlines in the list above.
@@ -36,6 +38,9 @@ else
 fi
 
 echo
-echo "Done. Review every '>>> NOT in baseline' / capability line:"
-echo "  - is there a legitimate reason this runs with extra privilege?"
-echo "  - if not: chmod u-s <file>  (SUID)  /  setcap -r <file>  (capability)"
+echo "Done. For every '>>> NOT in baseline' or capability line, decide:"
+echo "  - Is there a legitimate reason this file runs with extra privilege?"
+echo "  - If YES -> add it to the BASELINE list above, so it stops being flagged."
+echo "  - If NO  -> REMOVE the privilege:"
+echo "               chmod u-s <file>   # drops the SUID bit"
+echo "               setcap -r <file>   # drops all file capabilities"
