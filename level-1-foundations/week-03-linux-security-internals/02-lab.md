@@ -113,18 +113,22 @@ gcc whoami_suid.c -o whoami_suid
 chown root:root whoami_suid
 chmod 4755 whoami_suid              # 4000 = SUID, 755 = rwxr-xr-x
 ls -l whoami_suid                   # note the 's'
-cp whoami_suid /usr/local/bin/
+install -m 4755 whoami_suid /usr/local/bin/   # 'install' keeps the SUID bit (plain cp strips it!)
+ls -l /usr/local/bin/whoami_suid               # confirm the 's' is on the exact file alice runs
 
 # Run it as alice
 su - alice -c 'id -u; /usr/local/bin/whoami_suid'
 ```
 > **You should see:** `id -u` prints `1000` (alice's real UID), but the program reports **effective UID 0 (root)**. Same user, same shell — the SUID bit alone flipped the program's privilege. That's the mechanism behind every SUID privilege escalation.
+>
+> **Why `install -m 4755`, not `cp`?** A plain `cp` makes a new file and **strips the set-user-ID bit** for safety — the copy would be an ordinary `-rwxr-xr-x`, so alice would run it as herself (UID 1000, no flip). Use `install -m 4755` or `cp -p`, and always `ls -l` the *exact file you execute* to confirm the `s`. (This cuts both ways: an attacker's planted SUID won't survive a naive copy, and a restore-from-backup can silently drop a needed bit.)
 
 ### B2. A capability instead of SUID (least privilege) (~10 min)
 
 ```bash
 # Give a copy of 'ping' only the one capability it needs, no SUID, no root
-cp /bin/ping /root/myping 2>/dev/null || cp "$(command -v ping)" /root/myping
+command -v ping >/dev/null || apt-get install -y -qq iputils-ping   # minimal image has no ping
+cp "$(command -v ping)" ~/myping
 chmod 755 /root/myping
 setcap cap_net_raw+ep /root/myping
 getcap /root/myping

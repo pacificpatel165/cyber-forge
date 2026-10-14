@@ -83,4 +83,5 @@ setcap -r <file>                         # remove a capability
 | `./setup.sh` → Permission denied | Windows sync strips execute bit | `bash setup.sh` |
 | `find ... -perm -4000` prints nothing as non-root | fine — some paths need root to stat | run as root in the container |
 | SUID bit set but program still "not root" | binary drops privilege, or `/` mounted `nosuid`, or `no_new_privs` | check mount opts; read the code |
+| SUID binary doesn't flip after copying it | `cp` **strips** set-user-ID on the new file (safety) | copy with `install -m 4755` or `cp -p`; `ls -l` the *exact file executed* to confirm the `s` |
 | `getcap -r /` empty on minimal image | stock image has no capability files | expected; test with your own `setcap` binary |
