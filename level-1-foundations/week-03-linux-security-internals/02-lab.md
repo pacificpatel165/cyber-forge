@@ -8,6 +8,28 @@
 
 ---
 
+## Contents
+
+- [Set up the throwaway box (one time, ~5 min)](#set-up-the-throwaway-box-one-time-5-min)
+- [Part A — Basic (Tue): watch the permission bits decide (quick wins)](#part-a--basic-tue-watch-the-permission-bits-decide-quick-wins)
+  - [A1. The bits change the answer (~10 min)](#a1-the-bits-change-the-answer-10-min)
+  - [A2. Read the special bits in `ls -l` (~5 min)](#a2-read-the-special-bits-in-ls--l-5-min)
+  - [A3. The sticky bit protects `/tmp` (~5 min)](#a3-the-sticky-bit-protects-tmp-5-min)
+  - [A4. Find every SUID binary on the box — one command (~10 min)](#a4-find-every-suid-binary-on-the-box--one-command-10-min)
+- [Part B — Intermediate (Wed): build the thing, then watch it from inside (~45 min)](#part-b--intermediate-wed-build-the-thing-then-watch-it-from-inside-45-min)
+  - [B1. Build your own SUID program and feel what it does (~15 min)](#b1-build-your-own-suid-program-and-feel-what-it-does-15-min)
+  - [B2. A capability instead of SUID (least privilege) (~10 min)](#b2-a-capability-instead-of-suid-least-privilege-10-min)
+  - [B3. Watch a process from the inside (~20 min)](#b3-watch-a-process-from-the-inside-20-min)
+- [Part C — Advanced (Thu): a misconfiguration leaks privilege — spot it, then fix it (~30 min)](#part-c--advanced-thu-a-misconfiguration-leaks-privilege--spot-it-then-fix-it-30-min)
+  - [C1 — Build the target (the vulnerable program)](#c1--build-the-target-the-vulnerable-program)
+  - [C2 — Build the weapon (alice's fake `cat`)](#c2--build-the-weapon-alices-fake-cat)
+  - [C3 — Run the attack](#c3--run-the-attack)
+  - [C4 — Fix it, and prove it's closed](#c4--fix-it-and-prove-its-closed)
+- [Part D — Detect & fix, like a defender (Fri): your first audit script (~30 min)](#part-d--detect--fix-like-a-defender-fri-your-first-audit-script-30-min)
+- [What "good" looks like this week](#what-good-looks-like-this-week)
+
+---
+
 ## Set up the throwaway box (one time, ~5 min)
 
 > **Fastest path:** from this week's folder run **`bash start-lab.sh`** — it launches the disposable container with this folder mounted read-only at `/lab`, and auto-removes it when you `exit`. Then inside: `bash /lab/setup.sh` and `cp -r /lab/demo ~/demo`. The manual steps below do the same thing by hand.
