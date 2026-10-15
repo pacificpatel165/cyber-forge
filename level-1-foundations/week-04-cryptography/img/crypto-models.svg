@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="520" viewBox="0 0 860 520" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="860" height="520" fill="#0d1117"/>
+  <text x="430" y="36" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="middle">Three ways to use crypto</text>
+
+  <!-- SYMMETRIC -->
+  <rect x="24" y="64" width="812" height="120" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="44" y="92" fill="#58a6ff" font-size="16" font-weight="700">1 · Symmetric  (AES)</text>
+  <text x="44" y="114" fill="#8b949e" font-size="12.5">One shared key encrypts and decrypts. Fast, but both sides must already share the secret.</text>
+  <rect x="150" y="128" width="90" height="38" rx="6" fill="#21262d" stroke="#484f58"/><text x="195" y="152" fill="#e6edf3" font-size="12.5" text-anchor="middle">Alice</text>
+  <rect x="620" y="128" width="90" height="38" rx="6" fill="#21262d" stroke="#484f58"/><text x="665" y="152" fill="#e6edf3" font-size="12.5" text-anchor="middle">Bob</text>
+  <line x1="240" y1="147" x2="620" y2="147" stroke="#3fb950" stroke-width="2.5" marker-end="url(#g)"/>
+  <text x="430" y="140" fill="#3fb950" font-size="12" text-anchor="middle">ciphertext</text>
+  <text x="430" y="162" fill="#f0883e" font-size="11.5" text-anchor="middle">same key 🔑 on both sides</text>
+
+  <!-- ASYMMETRIC -->
+  <rect x="24" y="200" width="812" height="130" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="44" y="228" fill="#58a6ff" font-size="16" font-weight="700">2 · Asymmetric  (RSA / ECC)</text>
+  <text x="44" y="250" fill="#8b949e" font-size="12.5">A keypair: encrypt with the PUBLIC key, only the PRIVATE key decrypts. Solves key sharing, but slow + size-limited.</text>
+  <rect x="150" y="266" width="90" height="38" rx="6" fill="#21262d" stroke="#484f58"/><text x="195" y="290" fill="#e6edf3" font-size="12.5" text-anchor="middle">Alice</text>
+  <rect x="620" y="266" width="90" height="38" rx="6" fill="#21262d" stroke="#484f58"/><text x="665" y="290" fill="#e6edf3" font-size="12.5" text-anchor="middle">Bob</text>
+  <line x1="240" y1="285" x2="620" y2="285" stroke="#3fb950" stroke-width="2.5" marker-end="url(#g)"/>
+  <text x="400" y="278" fill="#a371f7" font-size="11.5" text-anchor="middle">encrypt with Bob's 🔓 public key</text>
+  <text x="430" y="300" fill="#f0883e" font-size="11.5" text-anchor="middle">only Bob's 🔑 private key opens it</text>
+
+  <!-- HYBRID -->
+  <rect x="24" y="346" width="812" height="150" rx="10" fill="#161b22" stroke="#1f6feb"/>
+  <text x="44" y="374" fill="#58a6ff" font-size="16" font-weight="700">3 · Hybrid  =  how TLS &amp; PGP actually work</text>
+  <text x="44" y="396" fill="#8b949e" font-size="12.5">Use asymmetric ONCE to protect a random symmetric key; let fast AES carry the bulk data.</text>
+  <rect x="60" y="414" width="210" height="60" rx="8" fill="#21262d" stroke="#484f58"/>
+  <text x="165" y="438" fill="#e6edf3" font-size="12.5" text-anchor="middle">AES encrypts the file</text>
+  <text x="165" y="458" fill="#3fb950" font-size="11.5" text-anchor="middle">bulk.enc  (fast)</text>
+  <rect x="320" y="414" width="230" height="60" rx="8" fill="#21262d" stroke="#484f58"/>
+  <text x="435" y="438" fill="#e6edf3" font-size="12.5" text-anchor="middle">RSA wraps the AES key</text>
+  <text x="435" y="458" fill="#a371f7" font-size="11.5" text-anchor="middle">aes.key.enc  (tiny)</text>
+  <rect x="600" y="414" width="200" height="60" rx="8" fill="#21262d" stroke="#1f6feb"/>
+  <text x="700" y="438" fill="#e6edf3" font-size="12.5" text-anchor="middle">send both →</text>
+  <text x="700" y="458" fill="#f0883e" font-size="11.5" text-anchor="middle">= a TLS session</text>
+  <defs>
+    <marker id="g" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#3fb950"/></marker>
+  </defs>
+</svg>

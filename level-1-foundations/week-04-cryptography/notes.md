@@ -1,0 +1,102 @@
+# Week 4 · Cryptography that matters — my notes
+
+<!-- Personal capture at the top: fill these in your own words as you go.
+     Reference sections are below the line. -->
+
+## My capture
+
+### What I learned (in my own words)
+
+
+### The three jobs of crypto (and the tool for each)
+1. Confidentiality —
+2. Integrity —
+3. Authenticity —
+
+### The hybrid model in one sentence (why TLS uses both)
+
+
+### What broke / gotchas (mine)
+
+
+### Follow-ups / questions for next week
+
+
+---
+
+# Reference
+
+## 1. Setup (throwaway container)
+
+```bash
+bash start-lab.sh            # disposable Ubuntu, grouped under 'cyber-forge'
+bash /lab/setup.sh           # openssl, xxd, nmap; user 'alice'
+mkdir -p ~/crypto && cd ~/crypto
+```
+
+## 2. The three jobs — never blur them
+
+| Goal | Tool | OpenSSL |
+|---|---|---|
+| Confidentiality (hide) | encryption (AES / RSA) | `openssl enc`, `openssl pkeyutl -encrypt` |
+| Integrity (unchanged) | hash / MAC | `sha256sum`, `openssl dgst -sha256` |
+| Authenticity (who) | signature / cert | `openssl dgst -sign/-verify`, `openssl x509` |
+
+Encryption ≠ integrity; hashing ≠ encryption. TLS gives all three at once.
+
+## 3. OpenSSL commands that matter
+
+```bash
+# hash
+sha256sum file ; openssl dgst -sha256 file
+# symmetric (AES-256) — -pbkdf2 derives the key; -salt randomises
+openssl enc -aes-256-cbc -pbkdf2 -salt -pass pass:PW -in f -out f.enc
+openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:PW -in f.enc -out f.dec      # wrong PW -> "bad decrypt"
+# keypair
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out priv.pem
+openssl pkey -in priv.pem -pubout -out pub.pem
+# asymmetric encrypt (small data only!)
+openssl pkeyutl -encrypt -pubin -inkey pub.pem -in m -out m.enc
+openssl pkeyutl -decrypt        -inkey priv.pem -in m.enc -out m.dec
+# sign / verify
+openssl dgst -sha256 -sign priv.pem -out f.sig f
+openssl dgst -sha256 -verify pub.pem -signature f.sig f                     # tamper f -> "Verification Failure"
+# mini CA + server cert
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -subj "/CN=Root CA"
+openssl req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj "/CN=lab.local"
+openssl x509 -req -in srv.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out srv.crt -days 365
+openssl verify -CAfile ca.crt srv.crt ; openssl x509 -in srv.crt -text -noout
+# TLS handshake + audit
+openssl s_server -accept 4443 -cert srv.crt -key srv.key -www &
+openssl s_client -connect 127.0.0.1:4443 -CAfile ca.crt -brief </dev/null   # add -msg -state to see messages
+nmap --script ssl-enum-ciphers -p 4443 127.0.0.1
+```
+
+## 4. Hybrid model (= TLS / PGP)
+
+Asymmetric is slow + size-limited → use it ONCE to protect a random symmetric key; AES does the bulk.
+`AES(file)` + `RSA_pub(aes_key)` sent together; recipient `RSA_priv` -> aes_key -> `AES-d(file)`.
+
+## 5. Current vs broken (2026)
+
+- Hash: **SHA-256/SHA-3** ✔ · MD5, SHA-1 ✘
+- Symmetric: **AES-256-GCM, ChaCha20-Poly1305** ✔ · DES/3DES, RC4, AES-ECB ✘
+- Asymmetric: **RSA-3072+, ECC (P-256, Curve25519)** ✔ · RSA-1024 ✘
+- Transport: **TLS 1.3** ✔ (1.2 ok) · SSLv3, TLS 1.0/1.1 ✘
+- Passwords: **argon2id/bcrypt/scrypt** ✔ · plain/salted SHA ✘
+- **Forward secrecy** = ephemeral ECDHE; RSA key exchange has none (removed in TLS 1.3).
+- **AEAD** (GCM) = encrypt + authenticate in one step.
+
+## 6. Gotchas
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `openssl enc` warns about deprecated key derivation | missing `-pbkdf2` | always add `-pbkdf2` |
+| RSA encrypt fails on a big file | asymmetric can only encrypt data smaller than the key | use the hybrid model (AES for the file, RSA for the AES key) |
+| `s_client` shows a verify error on your own server | your CA isn't in the system trust store | pass `-CAfile ca.crt` |
+| `man` pages missing in the container | minimal image strips them | read on WSL, or `apt-get install -y manpages manpages-dev man-db` |
+
+## 7. AI/ML + STRIDE tie-in
+
+- Security now works **on encrypted traffic**: JA3/JA4 TLS fingerprints, packet-size/timing ML, cert/handshake anomalies — same shape as NetMind telemetry anomaly detection, pointed at TLS metadata. Signals for triage, not verdicts.
+- STRIDE: encryption counters **Information disclosure**; hashing/MAC counters **Tampering**; signatures/certs counter **Spoofing** and give **non-repudiation** (anti-**Repudiation**).
