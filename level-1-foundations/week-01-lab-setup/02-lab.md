@@ -51,8 +51,8 @@ Part A **builds** the lab from scratch (first run). On later days you don't rebu
 #         containers were removed), recreating them from your images.
 docker network inspect cf-lab-net >/dev/null 2>&1 || docker network create --driver bridge cf-lab-net
 docker start cf-target cf-kali 2>/dev/null || {
-  docker run -d  --name cf-target --network cf-lab-net --cap-add=NET_ADMIN cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd && sleep infinity"
-  docker run -dit --name cf-kali  --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW cf-kali:clean bash
+  docker run -d  --name cf-target --label com.docker.compose.project=cyber-forge --label com.docker.compose.service=week-01-lab-setup --network cf-lab-net --cap-add=NET_ADMIN cf-target:clean sh -c "mkdir -p /run/sshd && /usr/sbin/sshd && sleep infinity"
+  docker run -dit --name cf-kali --label com.docker.compose.project=cyber-forge --label com.docker.compose.service=week-01-lab-setup --network cf-lab-net --cap-add=NET_ADMIN --cap-add=NET_RAW cf-kali:clean bash
 }
 docker ps
 
@@ -79,7 +79,7 @@ docker network create --driver bridge cf-lab-net
 
 ```bash
 # 2) Start the TARGET: an Ubuntu box that actually runs SSH on port 22
-docker run -d --name cf-target --network cf-lab-net --cap-add=NET_ADMIN ubuntu:22.04 bash -c \
+docker run -d --name cf-target --label com.docker.compose.project=cyber-forge --label com.docker.compose.service=week-01-lab-setup --network cf-lab-net --cap-add=NET_ADMIN ubuntu:22.04 bash -c \
   "apt update && apt install -y openssh-server iproute2 tcpdump nftables && mkdir -p /run/sshd && \
    echo 'root:labpass' | chpasswd && \
    sed -i 's/#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && \
@@ -100,7 +100,7 @@ docker run -d --name cf-target --network cf-lab-net --cap-add=NET_ADMIN ubuntu:2
 
 ```bash
 # 3) Start the ATTACKER: Kali, kept running so you can exec into it
-docker run -dit --name cf-kali --network cf-lab-net kalilinux/kali-rolling bash
+docker run -dit --name cf-kali --label com.docker.compose.project=cyber-forge --label com.docker.compose.service=week-01-lab-setup --network cf-lab-net kalilinux/kali-rolling bash
 ```
 - `-dit` = `-d` (detached) + `-i` (keep **i**nput open) + `-t` (give it a **t**ty). Together they keep the container alive with an interactive shell you can enter later.
 - `kalilinux/kali-rolling` — the official Kali image (rolling release).

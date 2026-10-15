@@ -32,7 +32,14 @@
 
 ## Set up the throwaway box (one time, ~5 min)
 
-> **Fastest path:** from this week's folder run **`bash start-lab.sh`** — it launches the disposable container with this folder mounted read-only at `/lab`, and auto-removes it when you `exit`. Then inside: `bash /lab/setup.sh` and `cp -r /lab/demo ~/demo`. The manual steps below do the same thing by hand.
+> **Fastest path** — from your WSL repo, run:
+>
+> ```bash
+> cd ~/MyWorkSpace/AI_Projects/Cyber-Forge/level-1-foundations/week-03-linux-security-internals
+> bash start-lab.sh
+> ```
+>
+> It launches the disposable container — grouped under the **cyber-forge** project in Docker Desktop — with this folder mounted read-only at `/lab`, and auto-removes it when you `exit`. Then inside: `bash /lab/setup.sh` and `cp -r /lab/demo ~/demo`. The manual steps below do the same thing by hand.
 
 From your WSL Ubuntu (where Docker runs):
 
