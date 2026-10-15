@@ -2,6 +2,23 @@
 
 > 45 minutes, Monday. Only the theory you need to make this week's labs make sense. Every idea gets a networking analogy, because you already reason this way about devices.
 
+---
+
+## Contents
+
+- [The one question Linux answers a million times a second](#the-one-question-linux-answers-a-million-times-a-second)
+- [1. Identity: UID and GID](#1-identity-uid-and-gid)
+- [2. The permission bits: rwx for user / group / other](#2-the-permission-bits-rwx-for-user--group--other)
+- [3. The three special bits — where this week lives](#3-the-three-special-bits--where-this-week-lives)
+  - [SUID — Set User ID (octal 4000)](#suid--set-user-id-octal-4000)
+  - [SGID — Set Group ID (octal 2000)](#sgid--set-group-id-octal-2000)
+  - [Sticky bit (octal 1000)](#sticky-bit-octal-1000)
+- [4. Capabilities: root split into small pieces](#4-capabilities-root-split-into-small-pieces)
+- [5. Seeing what a process is actually doing](#5-seeing-what-a-process-is-actually-doing)
+- [The through-line to the rest of the course](#the-through-line-to-the-rest-of-the-course)
+
+---
+
 ## The one question Linux answers a million times a second
 
 Every time a process touches a file, the kernel asks: **"is this allowed?"** Everything this week is just the pieces of that decision. Learn the pieces and privilege escalation stops being magic — it becomes "someone left one of these pieces loose."

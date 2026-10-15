@@ -2,6 +2,20 @@
 
 > Time: ~45–60 min. The drills use **AstroLearn-AI** as a fresh target — do them **without** copying the NetMind lab. A second system makes the method stick, and AstroLearn's threats are *deliberately different* from NetMind's, which is the point.
 
+---
+
+## Contents
+
+- [Why AstroLearn is a good contrast to NetMind](#why-astrolearn-is-a-good-contrast-to-netmind)
+- [Drill 1 — DFD + trust boundaries, from memory (target: 15 min)](#drill-1--dfd--trust-boundaries-from-memory-target-15-min)
+- [Drill 2 — model it as code (target: 20 min)](#drill-2--model-it-as-code-target-20-min)
+- [Drill 3 — attack tree (target: 15 min)](#drill-3--attack-tree-target-15-min)
+- [Drill 4 — explain it back (target: 10 min, write in `notes.md`)](#drill-4--explain-it-back-target-10-min-write-in-notesmd)
+- [Success criteria for the week](#success-criteria-for-the-week)
+- [Optional guided reinforcement (permission-based only)](#optional-guided-reinforcement-permission-based-only)
+
+---
+
 ## Why AstroLearn is a good contrast to NetMind
 
 NetMind's danger is the **write-back to infrastructure** — one LLM output can change a router, so the whole model centres on the approval gate. AstroLearn is a **multi-tenant web/API app with user-uploaded RAG** — its danger is **tenant isolation and untrusted user input**, so its model centres on *authorisation between students* and *what a malicious upload can do*. Same method, very different threat shape. If you can model both, you've learned threat modelling, not just NetMind.

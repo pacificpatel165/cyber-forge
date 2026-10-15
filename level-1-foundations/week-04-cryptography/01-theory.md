@@ -2,6 +2,21 @@
 
 > 45 minutes, Monday. Only the crypto you need to reason about real systems — no number theory. Every idea maps to something you already secure on the wire (NETCONF-over-TLS, SSH, SNMPv3, IPsec).
 
+---
+
+## Contents
+
+- [Crypto does three jobs — keep them separate](#crypto-does-three-jobs--keep-them-separate)
+- [1. Hashing — a one-way fingerprint](#1-hashing--a-one-way-fingerprint)
+- [2. Symmetric encryption — one shared key](#2-symmetric-encryption--one-shared-key)
+- [3. Asymmetric (public-key) encryption — a keypair](#3-asymmetric-public-key-encryption--a-keypair)
+- [4. The hybrid model — this is what TLS actually does](#4-the-hybrid-model--this-is-what-tls-actually-does)
+- [5. Certificates & trust — the authenticity piece](#5-certificates--trust--the-authenticity-piece)
+- [6. What's current vs broken (2026)](#6-whats-current-vs-broken-2026)
+- [The through-line](#the-through-line)
+
+---
+
 ## Crypto does three jobs — keep them separate
 
 Most confusion comes from blurring these. Each uses different tools:

@@ -4,6 +4,20 @@
 
 ---
 
+## Contents
+
+- [Why this is *your* superpower, not a chore](#why-this-is-your-superpower-not-a-chore)
+- [The whole discipline in four questions](#the-whole-discipline-in-four-questions)
+- [Question 1 — "What are we building?": the DFD](#question-1--what-are-we-building-the-dfd)
+  - [Trust boundaries are security zones — you already own this](#trust-boundaries-are-security-zones--you-already-own-this)
+- [Question 2a — "What can go wrong?": STRIDE](#question-2a--what-can-go-wrong-stride)
+  - [STRIDE on NetMind, so it's concrete](#stride-on-netmind-so-its-concrete)
+- [Question 2b — the attacker's view: attack trees](#question-2b--the-attackers-view-attack-trees)
+- [The attacker mindset: kill chain & MITRE ATT&CK](#the-attacker-mindset-kill-chain--mitre-attck)
+- [This week, applied to NetMind](#this-week-applied-to-netmind)
+
+---
+
 ## Why this is *your* superpower, not a chore
 
 Most people meet threat modelling as a compliance checkbox. For you it's the opposite: it's the single discipline where 18 years of protocol and systems design converts directly into security seniority. You already think in **planes** (management / control / data), in **zones**, in "who is allowed to talk to whom." Threat modelling just gives that instinct a shared vocabulary — *trust boundary, STRIDE, attack tree* — that an interviewer, a CISSP exam, and a design review all recognise. An architect who can run a threat model in a whiteboard session is worth more than one who can only name tools.

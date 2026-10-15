@@ -2,6 +2,24 @@
 
 > Time: ~45 min. Read once, then skim the summary before the lab. A rendered picture of the three network modes is in `./img/network-modes.svg`; the same diagrams are drawn in ASCII below so they read anywhere (GitHub, Confluence, a terminal).
 
+---
+
+## Contents
+
+- [Why this matters](#why-this-matters)
+- [The three network modes (the core idea)](#the-three-network-modes-the-core-idea)
+  - [1. NAT — "reach out, nothing reaches in"](#1-nat--reach-out-nothing-reaches-in)
+  - [2. Host-only — "VMs and host talk; no internet"](#2-host-only--vms-and-host-talk-no-internet)
+  - [3. Bridged — "a full member of your real LAN" (avoid for targets)](#3-bridged--a-full-member-of-your-real-lan-avoid-for-targets)
+- [Containers vs VMs (what you'll actually use this week)](#containers-vs-vms-what-youll-actually-use-this-week)
+- [Snapshots (and the container equivalent)](#snapshots-and-the-container-equivalent)
+- [Packet capture — build this habit now](#packet-capture--build-this-habit-now)
+- [Networking / telecom analogy (one line each)](#networking--telecom-analogy-one-line-each)
+- [Key terms](#key-terms)
+- [Summary](#summary)
+
+---
+
 ## Why this matters
 Before you attack or defend anything, you need a place where mistakes are free. A **security lab** is a set of machines you fully control, cut off from any network you care about, so that malware, scans, and exploits can't escape — and so that nothing you do is illegal.
 

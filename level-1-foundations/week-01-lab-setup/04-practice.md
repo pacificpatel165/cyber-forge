@@ -2,6 +2,19 @@
 
 > Time: ~30–45 min. The point of practice is to do it **without** copying from the lab file. Muscle memory now saves you hours later.
 
+---
+
+## Contents
+
+- [Drill 1 — From-scratch rebuild, from memory (target: under 10 min)](#drill-1--from-scratch-rebuild-from-memory-target-under-10-min)
+- [Drill 2 — Capture and read (target: 10 min)](#drill-2--capture-and-read-target-10-min)
+- [Drill 3 — Break it, then restore (target: 5 min)](#drill-3--break-it-then-restore-target-5-min)
+- [Drill 4 — Explain it back (target: 10 min, write in `notes.md`)](#drill-4--explain-it-back-target-10-min-write-in-notesmd)
+- [Optional guided room (supplement, not a replacement)](#optional-guided-room-supplement-not-a-replacement)
+- [Success criteria for the week](#success-criteria-for-the-week)
+
+---
+
 ## Drill 1 — From-scratch rebuild, from memory (target: under 10 min)
 Tear everything down, then rebuild and prove isolation **without looking at `02-lab.md`**. Time yourself.
 
