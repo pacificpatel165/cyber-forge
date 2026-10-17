@@ -62,7 +62,7 @@ openssl pkeyutl -decrypt        -inkey priv.pem -in m.enc -out m.dec
 openssl dgst -sha256 -sign priv.pem -out f.sig f
 openssl dgst -sha256 -verify pub.pem -signature f.sig f                     # tamper f -> "Verification Failure"
 # mini CA + server cert
-openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -subj "/CN=Root CA"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -subj "/CN=Root CA"   # req -x509 = self-signed cert (root signs itself); x509 -req below = CA signs a CSR
 openssl req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj "/CN=lab.local"
 openssl x509 -req -in srv.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out srv.crt -days 365
 openssl verify -CAfile ca.crt srv.crt ; openssl x509 -in srv.crt -text -noout
@@ -70,8 +70,7 @@ openssl verify -CAfile ca.crt srv.crt ; openssl x509 -in srv.crt -text -noout
 openssl s_server -accept 4443 -cert srv.crt -key srv.key -www &
 openssl s_client -connect 127.0.0.1:4443 -CAfile ca.crt -brief </dev/null   # add -msg -state to see messages
 nmap --script ssl-enum-ciphers -p 4443 127.0.0.1
-# capture the handshake on the wire (tcpdump/tshark are NOT in the minimal image)
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tcpdump tshark >/dev/null
+# capture the handshake on the wire (tcpdump/tshark are baked into setup.sh)
 tcpdump -i lo -w tls.pcap port 4443 & TD=$!; sleep 1
 openssl s_client -connect 127.0.0.1:4443 -CAfile ca.crt -brief </dev/null; sleep 1; kill $TD
 tshark -r tls.pcap -Y tls          # labelled: Client Hello / Server Hello / Application Data
@@ -105,6 +104,9 @@ Asymmetric is slow + size-limited → use it ONCE to protect a random symmetric 
 | `tcpdump: command not found` | not in the minimal image | `apt-get install -y tcpdump tshark` first |
 | captured `tls.pcap` gone after `exit` | the lab container is `--rm` and `/lab` is read-only | `docker cp cf-week-04-cryptography:/root/crypto/C-tls/tls.pcap <win-path>` from a 2nd terminal **before** exit |
 | TLS 1.3: no "Certificate" packet in the capture | 1.3 encrypts the handshake after ServerHello — the cert shows as "Application Data" | expected; that's a 1.3 privacy improvement over 1.2 |
+| `-CAfile ca.crt` → `certificate signature failure` (num=7) | ca.crt doesn't match the key that signed srv.crt — leftover files from an earlier run | `rm -f ca.* srv.*` and rebuild C1 → C2 together |
+| `Address already in use` restarting s_server | old server still bound to 4443; `kill %1` hit the wrong job number | `pkill -f s_server` (by name), or `kill "$SRV"` if you saved the PID |
+| `docker: command not found` | ran `docker cp`/`docker exec` INSIDE the container | docker runs on the **host** (WSL); open a new WSL window |
 
 ## 7. AI/ML + STRIDE tie-in
 
