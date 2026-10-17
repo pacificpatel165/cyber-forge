@@ -70,6 +70,13 @@ openssl verify -CAfile ca.crt srv.crt ; openssl x509 -in srv.crt -text -noout
 openssl s_server -accept 4443 -cert srv.crt -key srv.key -www &
 openssl s_client -connect 127.0.0.1:4443 -CAfile ca.crt -brief </dev/null   # add -msg -state to see messages
 nmap --script ssl-enum-ciphers -p 4443 127.0.0.1
+# capture the handshake on the wire (tcpdump/tshark are NOT in the minimal image)
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tcpdump tshark >/dev/null
+tcpdump -i lo -w tls.pcap port 4443 & TD=$!; sleep 1
+openssl s_client -connect 127.0.0.1:4443 -CAfile ca.crt -brief </dev/null; sleep 1; kill $TD
+tshark -r tls.pcap -Y tls          # labelled: Client Hello / Server Hello / Application Data
+# Wireshark GUI: copy the pcap OUT before 'exit' (container is --rm), from a 2nd WSL terminal:
+#   docker cp cf-week-04-cryptography:/root/crypto/C-tls/tls.pcap /mnt/c/Users/<you>/Desktop/
 ```
 
 ## 4. Hybrid model (= TLS / PGP)
@@ -95,6 +102,9 @@ Asymmetric is slow + size-limited → use it ONCE to protect a random symmetric 
 | RSA encrypt fails on a big file | asymmetric can only encrypt data smaller than the key | use the hybrid model (AES for the file, RSA for the AES key) |
 | `s_client` shows a verify error on your own server | your CA isn't in the system trust store | pass `-CAfile ca.crt` |
 | `man` pages missing in the container | minimal image strips them | read on WSL, or `apt-get install -y manpages manpages-dev man-db` |
+| `tcpdump: command not found` | not in the minimal image | `apt-get install -y tcpdump tshark` first |
+| captured `tls.pcap` gone after `exit` | the lab container is `--rm` and `/lab` is read-only | `docker cp cf-week-04-cryptography:/root/crypto/C-tls/tls.pcap <win-path>` from a 2nd terminal **before** exit |
+| TLS 1.3: no "Certificate" packet in the capture | 1.3 encrypts the handshake after ServerHello — the cert shows as "Application Data" | expected; that's a 1.3 privacy improvement over 1.2 |
 
 ## 7. AI/ML + STRIDE tie-in
 
