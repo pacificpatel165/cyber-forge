@@ -18,6 +18,26 @@ Two things worth seeing clearly:
 
 **AEAD** (Authenticated Encryption with Associated Data) is the other modern default: AES-GCM and ChaCha20-Poly1305 encrypt and authenticate in one pass, so a tampered record is rejected, not silently decrypted. This is why "encrypt-then-separate-MAC" hand-rolling is obsolete.
 
+
+## How both sides get the same key without ever sending it (plain words)
+
+A common — but wrong — mental model is: *"the client encrypts the data with the server's public key and the server's private key, and the reverse the other way."* That's not what happens, and getting it right is the whole point. TLS does a **key agreement** (Diffie–Hellman), which is easiest to picture as **mixing paint**:
+
+1. Everyone agrees on a **public base colour** (say **yellow**) — sent in the clear, no secret.
+2. The **client** picks a **secret colour** (**red** = its ephemeral private key), mixes it with yellow → **orange**, and sends **orange** (its public key). Red never leaves the client.
+3. The **server** picks its own **secret colour** (**blue**), mixes it with yellow → **green**, and sends **green**. Blue never leaves the server.
+4. The client takes the server's **green** and mixes in its own **red** → **brown**.
+5. The server takes the client's **orange** and mixes in its own **blue** → **brown** — the *same* brown.
+
+Both sides now hold the identical **brown** = the shared secret, yet **brown was never sent** — only yellow, orange and green crossed the wire. An eavesdropper sees all three and still can't make brown, because "un-mixing" paint (recovering a secret colour from a public mix) is the hard maths the security rests on. That shared secret becomes the **AES-GCM key** for the rest of the session.
+
+Two things the analogy makes obvious:
+
+- **It's symmetric in roles.** Each side combines *its own private half* with *the other's public half*. Neither "encrypts to" the other — they independently **derive** the same key. (That's why your mental model of "client-public + server-private" isn't quite it: both halves do the mixing, and nothing gets encrypted during the agreement itself.)
+- **The certificate is a separate job.** Paint-mixing gives you a shared key with *somebody*, but not *who*. The server's **certificate + signature** (step 3 of the handshake above) is what proves that somebody is really `lab.local`, not an impostor in the middle. **Key agreement = privacy; certificate = identity.**
+
+![Diffie-Hellman key agreement, shown as mixing paint](img/key-exchange.svg)
+
 ## The AI/ML angle — security *on* encrypted traffic
 
 Here's the part that connects to your telemetry/ML background: modern detection increasingly works **without decrypting** TLS, because most traffic (including malware command-and-control) is now encrypted.
@@ -29,7 +49,7 @@ Here's the part that connects to your telemetry/ML background: modern detection 
 **Honest caveat:** fingerprints drift (JA3 changes with library updates) and can be spoofed, so these are *signals* for triage, not verdicts — the same "enumerate then judge" discipline from Week 2's pytm triage.
 
 ## Optional links (follow on a revisit)
-- The Illustrated TLS 1.3 Connection (tls13.xargs.org) — every handshake byte, annotated.
+- [The Illustrated TLS 1.3 Connection](https://tls13.xargs.org) — every handshake byte, annotated (the paint-mixing above, drawn out packet by packet).
 - `man 1 openssl`, and the sub-pages `openssl-enc`, `openssl-dgst`, `openssl-pkeyutl`, `openssl-s_client` (read on your WSL Ubuntu; the minimal container has no man pages — `apt-get install -y manpages manpages-dev man-db` adds them).
 - Cryptographic Right Answers (Latacora) — a current "use this, not that" cheat-sheet.
 - NIST post-quantum project (ML-KEM / ML-DSA) — where transport crypto is heading.

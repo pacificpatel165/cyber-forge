@@ -17,13 +17,21 @@ Spin up a fresh box (`bash start-lab.sh`, then `bash /lab/setup.sh`, then `mkdir
 
 <details><summary>Show model answers</summary>
 
-**1.** `printf 'hello\n' > f; sha256sum f; printf 'hello\n' > f; sha256sum f` → the two digests are completely different. *Proves:* any change to the data changes its fingerprint, so a hash detects tampering (integrity).
+**1.**
+```bash
+printf 'hello\n' > f; A=$(sha256sum f | cut -d' ' -f1)   # original
+printf 'hellO\n' > f; B=$(sha256sum f | cut -d' ' -f1)   # ONE character changed (capital O)
+echo "$A"; echo "$B"
+[ "$A" = "$B" ] && echo "SAME" || echo "DIFFERENT — tamper detected"
+```
+*Proves:* changing a single character gives a completely different digest (`DIFFERENT`), so a hash detects tampering (integrity). (If you hash the *same* content twice you get `SAME` — that's determinism, not tampering.)
 
 **2.**
 ```bash
 echo secret > s.txt
 openssl enc -aes-256-cbc -pbkdf2 -salt -pass pass:k1 -in s.txt -out s.enc
-openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:k1 -in s.enc -out s.dec && diff s.txt s.dec   # MATCH
+openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:k1 -in s.enc -out s.dec
+diff -q s.txt s.dec && echo "MATCH — decrypted correctly" || echo "NO MATCH"
 openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:WRONG -in s.enc -out /dev/null                # "bad decrypt"
 ```
 
@@ -33,7 +41,8 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out priv.pem
 openssl pkey -in priv.pem -pubout -out pub.pem
 echo hi > n.txt
 openssl pkeyutl -encrypt -pubin -inkey pub.pem -in n.txt -out n.enc
-openssl pkeyutl -decrypt        -inkey priv.pem -in n.enc -out n.dec && diff n.txt n.dec     # MATCH
+openssl pkeyutl -decrypt -inkey priv.pem -in n.enc -out n.dec
+diff -q n.txt n.dec && echo "MATCH — only the private key could open it" || echo "NO MATCH"
 ```
 You encrypted with a key you could publish; only the private key opens it — no pre-shared secret needed.
 
@@ -48,10 +57,16 @@ Proves integrity **and** authenticity (only the private-key holder could sign, a
 
 **5.**
 ```bash
-openssl rand -hex 32 > aes.key
-openssl enc -aes-256-cbc -pbkdf2 -pass file:aes.key -in s.txt -out bulk.enc   # fast, symmetric, bulk
-openssl pkeyutl -encrypt -pubin -inkey pub.pem -in aes.key -out aes.key.enc   # slow, asymmetric, tiny
-# reverse: pkeyutl -decrypt the key, then enc -d the bulk
+# --- sender: wrap a fast AES key with the slow RSA public key ---
+openssl rand -hex 32 > aes.key                                               # random one-time AES key
+openssl enc -aes-256-cbc -pbkdf2 -pass file:aes.key -in s.txt -out bulk.enc   # fast, symmetric, bulk data
+openssl pkeyutl -encrypt -pubin -inkey pub.pem -in aes.key -out aes.key.enc   # slow, asymmetric, tiny (the key only)
+# --- send bulk.enc + aes.key.enc ---
+
+# --- recipient: unwrap the AES key with the private key, then decrypt the bulk ---
+openssl pkeyutl -decrypt -inkey priv.pem -in aes.key.enc -out aes.key.out     # recover the AES key
+openssl enc -d -aes-256-cbc -pbkdf2 -pass file:aes.key.out -in bulk.enc -out bulk.dec
+diff -q s.txt bulk.dec && echo "MATCH — hybrid round-trip works" || echo "NO MATCH"
 ```
 *Why:* asymmetric is slow and size-limited, so you use it once to protect a fast symmetric key — the file itself is done with AES. This is how TLS and PGP work.
 
