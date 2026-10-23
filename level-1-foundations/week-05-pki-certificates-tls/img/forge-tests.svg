@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="470" viewBox="0 0 860 470" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="860" height="470" fill="#0d1117"/>
+  <text x="430" y="34" fill="#e6edf3" font-size="19" font-weight="700" text-anchor="middle">Five ways a certificate fails — and the exact error (Part C)</text>
+  <text x="430" y="55" fill="#8b949e" font-size="12" text-anchor="middle">Learn these five and you can diagnose almost any TLS trust failure on sight.</text>
+
+  <!-- C1 expired -->
+  <rect x="30" y="76" width="800" height="58" rx="9" fill="#161b22" stroke="#f85149"/>
+  <circle cx="64" cy="105" r="16" fill="#21262d" stroke="#f85149"/><text x="64" y="110" fill="#f85149" font-size="13" font-weight="700" text-anchor="middle">10</text>
+  <text x="96" y="99" fill="#e6edf3" font-size="13" font-weight="700">Expired</text>
+  <text x="96" y="118" fill="#8b949e" font-size="11.5">notAfter is in the past → nobody renewed it</text>
+  <text x="824" y="109" fill="#f0883e" font-size="12" font-family="monospace" text-anchor="end">certificate has expired</text>
+
+  <!-- C2 hostname -->
+  <rect x="30" y="142" width="800" height="58" rx="9" fill="#161b22" stroke="#f0883e"/>
+  <circle cx="64" cy="171" r="16" fill="#21262d" stroke="#f0883e"/><text x="64" y="176" fill="#f0883e" font-size="13" font-weight="700" text-anchor="middle">62</text>
+  <text x="96" y="165" fill="#e6edf3" font-size="13" font-weight="700">Hostname / SAN mismatch</text>
+  <text x="96" y="184" fill="#8b949e" font-size="11.5">cert is valid — but not for the name you asked for</text>
+  <text x="824" y="175" fill="#f0883e" font-size="12" font-family="monospace" text-anchor="end">hostname mismatch</text>
+
+  <!-- C3 untrusted -->
+  <rect x="30" y="208" width="800" height="58" rx="9" fill="#161b22" stroke="#e3b341"/>
+  <circle cx="64" cy="237" r="16" fill="#21262d" stroke="#e3b341"/><text x="64" y="242" fill="#e3b341" font-size="13" font-weight="700" text-anchor="middle">20</text>
+  <text x="96" y="231" fill="#e6edf3" font-size="13" font-weight="700">Untrusted issuer</text>
+  <text x="96" y="250" fill="#8b949e" font-size="11.5">chain doesn't lead to a trusted root (self-signed → 18)</text>
+  <text x="824" y="241" fill="#f0883e" font-size="11.5" font-family="monospace" text-anchor="end">unable to get local issuer certificate</text>
+
+  <!-- C4 missing intermediate -->
+  <rect x="30" y="274" width="800" height="58" rx="9" fill="#161b22" stroke="#e3b341"/>
+  <circle cx="64" cy="303" r="16" fill="#21262d" stroke="#e3b341"/><text x="64" y="308" fill="#e3b341" font-size="13" font-weight="700" text-anchor="middle">20</text>
+  <text x="96" y="297" fill="#e6edf3" font-size="13" font-weight="700">Missing intermediate</text>
+  <text x="96" y="316" fill="#8b949e" font-size="11.5">SAME error, different cause: path can't be built (config, not trust)</text>
+  <text x="824" y="307" fill="#f0883e" font-size="11.5" font-family="monospace" text-anchor="end">unable to get local issuer certificate</text>
+
+  <!-- C5 leaf as CA -->
+  <rect x="30" y="340" width="800" height="58" rx="9" fill="#161b22" stroke="#a371f7"/>
+  <circle cx="64" cy="369" r="16" fill="#21262d" stroke="#a371f7"/><text x="64" y="374" fill="#a371f7" font-size="13" font-weight="700" text-anchor="middle">79</text>
+  <text x="96" y="363" fill="#e6edf3" font-size="13" font-weight="700">Leaf used as a CA</text>
+  <text x="96" y="382" fill="#8b949e" font-size="11.5">CA:FALSE cert tries to sign another → signature maths fine, but refused</text>
+  <text x="824" y="373" fill="#f0883e" font-size="12" font-family="monospace" text-anchor="end">invalid CA certificate</text>
+
+  <text x="430" y="430" fill="#8b949e" font-size="11.5" text-anchor="middle">Error 20 is overloaded: "untrusted root" OR "chain not supplied."</text>
+  <text x="430" y="450" fill="#3fb950" font-size="11.5" text-anchor="middle">Always look at what the server PRESENTS first: openssl s_client -showcerts</text>
+</svg>
