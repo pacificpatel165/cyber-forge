@@ -2,6 +2,84 @@
 
 > One sitting, ~40 min. The mechanism under the lab (how verification *really* works and how revocation/transparency fit), then the AI/ML angle. Links are **optional** — skim now, follow later.
 
+## HTTPS in the browser — one real certificate, end to end
+
+Open `https://www.netacad.com` and *nothing new happens* versus your Week 5 lab: same TLS client/server handshake, same chain validation. The browser is the **client** (`openssl s_client`); netacad's web server is the **server** (`openssl s_server`). Only the trust anchor differs — you didn't make the root, it was already in your browser.
+
+![How a browser validates https://www.netacad.com in PKI terms](img/https-in-browser.svg)
+
+
+### The full sequence — what runs before the arrows, and who sends ClientHello
+
+A subtlety worth nailing: **ClientHello is sent by the *client* (the browser), not the server** — and it's not even the first thing on the wire. Before any TLS byte is exchanged, two non-TLS steps run:
+
+1. **DNS lookup.** The browser asks a DNS resolver "what IP is `www.netacad.com`?" and gets back an address. (Your lab skipped this — you connected straight to `127.0.0.1`.)
+2. **TCP 3-way handshake.** The browser opens a TCP socket to that IP on **port 443**: `SYN → SYN-ACK → ACK`. Now there's a reliable byte pipe, but *still no encryption and no certificates*.
+
+Only once the socket is open does TLS begin, and the **client speaks first**:
+
+| # | Who → Who | Message | What's in it |
+|---|---|---|---|
+| 1 | **client → server** | **ClientHello** | TLS versions + cipher suites it supports, and its **ephemeral key share** (for ECDHE). **No certificate.** |
+| 2 | **server → client** | **ServerHello** + **Certificate** | the server's chosen cipher + key share, then its **leaf + intermediate** certs (this is where the chain arrives) |
+| 3 | client (local) | — | browser **verifies** the chain against its trust store (the whole Step 3 box below) |
+| 4 | both (local) | — | each side mixes its own private share with the other's public share → same **AES-GCM session key**; `Finished`; encrypted traffic flows |
+
+So the name is the trap: **Client**Hello = from the client, **Server**Hello = from the server. The server never sends a "ClientHello," and the certificates ride along with the *ServerHello*, step 2 — which is exactly the `openssl s_server` → `s_client` exchange you ran, just with DNS + TCP in front of it.
+
+### The real leaf, decoded — field-for-field onto your lab
+
+This is the actual certificate `www.netacad.com` presents, decoded with the same `openssl x509 -text` you ran in Part A:
+
+| Field | Real value (`www.netacad.com`) | Your lab's leaf |
+|---|---|---|
+| **Subject CN** | `www.netacad.com` | `lab.local` |
+| **Issuer** | `Amazon RSA 2048 M01` (an intermediate CA) | your `Forge Issuing CA` |
+| **Serial** | `0A69B9E9…D46264` | your leaf's serial |
+| **Validity** | `Jun 24 2026 → Jan 7 2027` (~6½ months) | your `-days` |
+| **SAN** | `www.netacad.com, *.netacad.com, *.skillsforall.com, *.socialgoodplatform.com` | `lab.local` |
+| **Key Usage** (critical) | `Digital Signature, Key Encipherment` | same |
+| **Extended Key Usage** | `TLS Web Server Authentication` (serverAuth) | `serverAuth` |
+| **Basic Constraints** (critical) | `CA:FALSE` | `CA:FALSE` |
+| **CRL / OCSP** | `crl.r2m01.amazontrust.com` / `ocsp.r2m01.amazontrust.com` | — (none in lab) |
+| **CT** | 3 embedded SCTs (logged for transparency) | — (none in lab) |
+
+Every field is one you set by hand in the lab. A public cert is just your lab leaf with a **real CA's signature** instead of your self-made one, plus revocation pointers and CT proofs. The chain is the same 3-tier shape:
+
+```
+www.netacad.com   (leaf, CA:FALSE)              ← sent by the server
+   └─ signed by  Amazon RSA 2048 M01  (intermediate, CA:TRUE)   ← sent by the server
+         └─ signed by  Amazon Root CA 1  (root)   ← ALREADY in your trust store (never sent)
+```
+
+In your lab you had to type `-CAfile root.crt` to hand the client the anchor. For a public site you type nothing — **the browser's trust store *is* that `-CAfile`**, pre-filled with ~150 roots.
+
+### Where these certificates come from
+
+Netacad's team generated a keypair and proved to a CA that they **control the domain** — an ACME-style challenge: place a token at a DNS `TXT` record or at `http://netacad.com/.well-known/...`, which only the real domain owner can do (AWS Certificate Manager automates this for AWS-hosted domains). The CA then signs a **leaf** off its online **intermediate** (`Amazon RSA 2048 M01`). The **root** (`Amazon Root CA 1`) was placed in your OS/browser years ago by the vendor's **root program** (Mozilla, Microsoft, Apple, Chrome decide which roots ship). That's the whole supply chain: owner proves control → CA signs leaf → root was pre-trusted.
+
+### Where they are stored on your PC / browser
+
+Two very different things, stored in two very different ways:
+
+| What | Stored where | Notes |
+|---|---|---|
+| **Root CAs** (the anchors) | **Windows:** Cert store — `certmgr.msc` → *Trusted Root Certification Authorities* (Edge + Chrome use this). **macOS:** Keychain → *System Roots* (Safari + Chrome). **Linux/WSL:** `/etc/ssl/certs` + `/usr/share/ca-certificates`, managed by `update-ca-certificates` — **the exact store your lab container trusts.** | Pre-installed, rarely changes. Adding a corporate root here is how an employer makes its TLS-inspection proxy trusted. |
+| **Firefox** | Its **own** store (NSS, `cert9.db` in your profile), independent of the OS | Why a root added to Windows works in Edge/Chrome but *not* Firefox until you add it there too. Chrome is also moving to its own **Chrome Root Store**. |
+| **The site's leaf + intermediate** | **Not permanently stored at all** — the server *sends them fresh every handshake* | The browser may cache intermediates, and if the server forgets to send one it fetches it from the leaf's **AIA "CA Issuers"** URL (`http://crt.r2m01.amazontrust.com/r2m01.cer` for netacad). |
+
+So "the website has a certificate" doesn't mean your PC stored netacad's cert — it means your PC stored the **root** that vouches for it, and netacad hands over its leaf + intermediate on every visit.
+
+### The one-line map back to your world
+
+```
+Your lab:   s_client   --trusts-->  root.crt you made        (via -CAfile root.crt, typed by hand)
+Browser:    Chrome      --trusts-->  Amazon Root CA 1         (pre-installed in the trust store)
+NETCONF:    the NMS     --trusts-->  your internal root CA    (you loaded it into the NMS trust store)
+```
+
+A browser validating `www.netacad.com` and your **NMS validating a device's NETCONF-over-TLS cert** are the *same operation* — device = web server, NMS = browser, your internal CA = the public CA. The only difference is who owns the root and whether the client also presents a cert (browsers normally don't; mTLS device fleets do).
+
 ## Path building — the part that's harder than it looks
 
 "Walk leaf → intermediate → root" sounds simple, but real verifiers do **path building**, which is a small search problem:
