@@ -185,6 +185,22 @@ openssl s_client -connect 127.0.0.1:4443 -CAfile root.crt -verify_hostname lab.l
 | `-cert_chain inter.crt` on `s_server` | make the server **send the intermediate too**, so the client can build the path | serves 2 certs |
 | `openssl s_client … -CAfile root.crt -verify_hostname lab.local` | act as the client: trust the root, check the hostname | → `Verification: OK` + `Verified peername: lab.local` |
 
+Before moving on — **who holds what, and who actually *sends* a certificate?** In this lab (one-way / server-auth TLS) **only the server presents certificates; the client sends none.**
+
+![Who holds what and who sends what in a one-way TLS handshake](img/tls-who-sends-what.svg)
+
+| Side | Holds | Sends on the wire |
+|---|---|---|
+| **Server** (`s_server`) | `server.key` (private), `server.crt` (leaf), `inter.crt` | **`server.crt` + `inter.crt`** — **never** `server.key`, **never** `root.crt` |
+| **Client** (`s_client`) | `root.crt` (trust anchor, via `-CAfile`) | **nothing** — just the ClientHello + its ephemeral key share |
+
+- `-cert server.crt -key server.key` = the leaf the server presents + the key that proves it owns it (the **key stays home**).
+- `-cert_chain inter.crt` = "also send the intermediate," so the client can build the path.
+- `-CAfile root.crt` (client) = the root it **already trusts** — the server never sends the root.
+- `-verify_hostname lab.local` = check the leaf's **SAN** contains `lab.local`.
+
+The client only *presents* a certificate in **mutual TLS** (`clientAuth`) — your NMS↔device case — which this lab doesn't do.
+
 > **You should see:** `Verification: OK` and `Verified peername: lab.local`. Now prove **why the intermediate matters** — restart the server *without* `-cert_chain`:
 >
 > ```bash
@@ -320,6 +336,8 @@ openssl s_client -connect 127.0.0.1:4443 -CAfile root.crt -verify_hostname lab.l
 | Command | What it checks | What "bad" looks like |
 |---|---|---|
 | `s_client -showcerts … \| grep subject/issuer` | the **chain the server actually sends** | only 1 cert = missing intermediate (error 20 for clients) |
+
+> **Note:** the first command has **no `-CAfile`**, so `s_client` can't trust the root and prints `Verification error: unable to get local issuer certificate` — that's **expected**. You're only *inspecting* what the server presents here (count the certs, read subject/issuer). The third command, with `-CAfile root.crt -verify_hostname`, is the one that does real validation and reports `Verification: OK`.
 | `openssl x509 -checkend 2592000` | expiry within 30 days | non-zero exit = renew now |
 | `s_client -CAfile … -verify_hostname …` | full trust + hostname validation | any `verify error` line |
 
