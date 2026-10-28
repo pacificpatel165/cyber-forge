@@ -51,3 +51,74 @@
 4. The **lookalike domain** cert is technically valid — PKI won't stop it; you catch it by **monitoring Certificate Transparency logs** for newly-issued certs on names similar to yours (typosquats, homoglyphs) and by brand/phishing detection. The **mis-issued cert for your real domain** is caught by **CT log monitoring** too (you see a cert you didn't request) plus **CAA records** (which restrict *which* CAs may issue for your domain). A detection system watches CT log streams for your domains and lookalikes, flags unexpected issuers, and alerts on CAA violations — a natural anomaly-detection feature set, which is the Level-3 tie-in.
 
 </details>
+
+---
+
+## Worked answer — Advanced Q1: NetMind fleet certificate strategy (architect deep-dive)
+
+> The quick answer is in the collapsible above. This is the full picture — what you'd hand to someone actually implementing it.
+
+### Bird's-eye view — where each subsystem lives
+
+![mTLS PKI bird's-eye deployment — CA, NMS, and device fleet](img/mtls-topology.svg)
+
+**How to read it, in one idea: the CA is a passport office, not a border guard.**
+
+The passport office (the CA) issues passports (certificates) *ahead of time*. When a device shows its passport at the border (the NMS), the guard does **not** phone the passport office — it checks the passport's seal (the CA's signature) against the office's known stamp (the CA cert it already holds). The office isn't in the loop at crossing time.
+
+That is the key implementer insight — **where the CA belongs in mTLS:**
+
+- The CA sits in a **secure zone, OFF the data path.** It signs certs during enrollment, then steps out.
+- During a live NETCONF-over-TLS session, device and NMS talk **directly**. Each validates the other's cert **offline**, using the CA cert it was handed earlier. **The CA is never contacted** mid-session (the one optional exception is an OCSP revocation lookup — and even that is the NMS calling out, not the CA reaching in).
+- So the CA is **not** a server everything connects to. It is an **issuer you provision from, in advance.** This is *why* PKI scales to thousands of devices: the busy component (the CA) is touched rarely (enroll + renew), and the frequent path (device ↔ NMS) never needs it.
+
+Reading the arrows:
+
+- **Trust flows DOWN** (vertical): offline root signs the issuing CA; the issuing CA signs the NMS cert and every device cert. Set up once.
+- **Traffic flows ACROSS** (arrow ②): device ↔ NMS, every session — the only hot path.
+- Arrow ① (enroll) runs at first boot and each renewal; arrow ③ (revocation) is optional.
+
+### Who holds what (the same picture, as a text graph)
+
+```
+                 OFFLINE ROOT CA  —  "NetMind Root CA"
+                 (air-gapped, key in HSM/safe · signs ONLY intermediates)
+                                   |  signs
+                 ISSUING CA  —  "NetMind Device Issuing CA"
+                 (online, key in HSM · does ALL day-to-day signing)
+                     |                                     |
+          signs the NMS server cert            signs each device's operational cert
+                     |                           (device enrolls via EST, RFC 7030)
+                     v                                     v
+   +------------------------------+        +------------------------------+
+   |   NMS      -   TLS SERVER     |        |   DEVICE    -   TLS CLIENT    |
+   |   nms.netmind.internal        |        |   ONT / router   (SN-12345)   |
+   +------------------------------+        +------------------------------+
+   | nms.crt   EKU = serverAuth    |        | dev.crt  EKU = clientAuth     |
+   | nms.key   (private, in HSM)   |        | dev.key  (private, in TPM -   |
+   | Issuing-CA cert -> verify devs|        |           never leaves chip)  |
+   | device INVENTORY DB           |        | NetMind CA cert -> verify NMS |
+   +--------------+---------------+        +--------------+---------------+
+                  |                                       |
+                  |  <======== MUTUAL TLS (both present + both verify) ========>
+                  |    device -> NMS :  "I am SN-12345"            (clientAuth)
+                  |    NMS -> device :  "I am the real NetMind NMS" (serverAuth)
+                  v                                       v
+         NMS verifies device cert:               Device verifies NMS cert:
+          - chains to Issuing CA  OK              - chains to NetMind root OK
+          - SAN serial in inventory OK            - SAN = nms.netmind.internal OK
+          - EKU clientAuth, not revoked OK        - EKU serverAuth, in-date OK
+
+   Scaling win: NMS trusts the CA, not 10,000 pinned device certs.
+                Device trusts the CA, not a pinned NMS cert.
+```
+
+### The four design decisions
+
+**1. Who issues device certs.** Run an **internal private PKI**, not a public CA — public CAs only issue for public DNS names, charge per cert, and depend on external validation. Use an **offline root** (powered off, in an HSM/safe, 15–20 yr, signs only intermediates) and an **online issuing CA** (key in HSM, 3–5 yr, does all signing). Give devices **two certs (IEEE 802.1AR):** an **IDevID** — a factory *birth certificate* in the TPM, globally unique, never changes — and an **LDevID**, the operational cert NetMind's CA issues after onboarding. The device proves itself with the IDevID to *earn* the LDevID. Enroll via **EST (RFC 7030)** (or BRSKI for zero-touch). The **private key is generated on-device and never leaves the TPM** — the CA only ever sees the public key in the CSR.
+
+**2. Mutual TLS.** Unlike a browser (one-way), a fleet authenticates **both** directions — a rogue NMS is as dangerous as a rogue device. NMS verifies the device (`EKU clientAuth`, chain to issuing CA, then maps the SAN to its inventory record = *authentication*); device verifies the NMS (`EKU serverAuth`, chain to the NetMind root it holds). Each side holds **one CA cert, not the other side's individual certs** — that is the scaling win. Keep **authentication (who you are, from the cert) separate from authorization (what you may do, from NMS policy keyed on that identity).**
+
+**3. Identity — what goes in the SAN.** Put the device's **immutable unique ID** (serial / MAC / UUID) in the SAN — as a URI SAN (`urn:netmind:device:SN-12345`), an `otherName`, or a stable internal FQDN. **Never an IP or mutable attribute** — devices re-IP, move, and sit behind NAT. The NMS validates **SAN against inventory** (CN is deprecated for identity — SAN is what's checked). Everything mutable (IP, location, customer) lives in the NMS DB *keyed by* the cert identity, so it never forces a reissue. The NMS cert's SAN is its reachable endpoint (`nms.netmind.internal`).
+
+**4. Rotation.** Must be **automatic and short-lived** — you cannot hand-rotate thousands of remote devices, and a lost management channel = a truck roll. The **IDevID never rotates** (TPM birth cert); the **LDevID rotates** (90 days–1 yr) via EST `/simplereenroll` at ~2/3 of its lifetime. Use **make-before-break**: issue and confirm the new cert *before* retiring the old, so a failed renewal never bricks the channel. Renewal **rides the current cert** (mTLS) — only first enrollment needs the IDevID. **Pre-distribute or cross-sign the next issuing CA** before it's needed (the Let's Encrypt cross-sign lesson at fleet scale). For revocation, lean on **short lifetimes** (a compromised device simply isn't renewed and ages out) plus an **NMS-side deny-list** on cert serial for instant lockout — faster than waiting for CRL/OCSP to propagate.
