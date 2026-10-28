@@ -118,4 +118,4 @@ This is where Week 5 connects to your telemetry/ML background. Certificates and 
 - [badssl.com](https://badssl.com) — every certificate failure as a live, safe endpoint (expired, wrong-host, self-signed, untrusted-root).
 - [crt.sh](https://crt.sh) — search Certificate Transparency logs; type your own domain and see every cert ever issued for it.
 - `man 1 openssl-verification-options` — the full list of `openssl verify` error codes and what each means (read on your WSL Ubuntu).
-- The Illustrated X.509 Certificate (phil.nz) — a field-by-field annotated certificate.
+- [The Illustrated X.509 Certificate](https://darutk.medium.com/illustrated-x-509-certificate-84aece2c5c2e) — a field-by-field annotated certificate; the clearest walk-through of how the signature/key chaining actually links leaf → intermediate → root.
