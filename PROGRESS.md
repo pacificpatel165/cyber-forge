@@ -8,9 +8,12 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | 1 | 02 | Threat modelling and attacker mindset | Done (revisit later) | Yes | 2026-10-11 |
 | 1 | 03 | Linux security internals | Done | Yes | 2026-10-14 |
 | 1 | 04 | Cryptography that matters | Done | Yes | 2026-10-23 |
-| 1 | 05 | PKI, certificates and TLS | In progress | — | — |
+| 1 | 05 | PKI, certificates and TLS | Done | Yes | 2026-10-28 |
+| 1 | 06 | Passwords, hashing and JWTs | In progress | — | — |
 
 _Status values: Not started / In progress / Done. Add rows as you go._
+
+> **Plan change (28 Oct 2026):** Week 6 (Authentication & identity) was split for depth. **Week 6 = passwords, hashing & cracking + JWT forge-tests** (container-only). **Week 7 = OAuth2/OIDC + MFA + sessions.** This shifts the original Week 7 (Access control / RBAC-ABAC-NACM) to **Week 8**, and every later week by one.
 
 ## Revisit later
 Topics closed for now but worth a second pass once more terminology has built up.
