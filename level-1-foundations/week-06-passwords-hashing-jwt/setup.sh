@@ -9,7 +9,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
 id alice >/dev/null 2>&1 || useradd -m -s /bin/bash alice
 echo "Auth tools ready:"
 echo "  hashing : openssl passwd, mkpasswd (whois), argon2"
-echo "  cracking: john (shadow formats) + hashcat (--force, CPU via pocl: raw-md5, JWT)"
+echo "  cracking: john (shadow \$1\$/\$6\$/\$2b\$) + crack.py (portable raw-md5/JWT); hashcat optional"
 echo "  tokens  : python3 + pyjwt + cryptography"
 echo
 echo "Copy the demo helpers to a writable dir:"

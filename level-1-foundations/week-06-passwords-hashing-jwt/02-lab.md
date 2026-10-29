@@ -110,9 +110,9 @@ mkdir -p ~/auth/B && cd ~/auth/B
 
 ![Wordlist → hash → compare; how salt and work factor change the attacker's cost](img/cracking-flow.svg)
 
-### B1. A fast unsalted hash falls in seconds (hashcat)
+### B1. A fast unsalted hash falls instantly
 
-A naive app stores a raw, unsalted MD5 of the password. That is the worst case:
+A naive app stores a raw, unsalted MD5 of the password — the worst case. The standard cracking tool is **hashcat** (`-m 0` = raw MD5):
 
 ```bash
 printf '%s' hunter2 | md5sum | awk '{print $1}' > md5.hash
@@ -121,14 +121,19 @@ hashcat -m 0 -a 0 md5.hash /lab/demo/wordlist.txt --force          # -m 0 = raw 
 hashcat -m 0 -a 0 md5.hash /lab/demo/wordlist.txt --force --show   # show what cracked
 ```
 
+> **Heads-up — hashcat may not run in this container.** hashcat needs a working OpenCL backend; with no GPU it falls back to **pocl**, and on newer CPUs the Ubuntu 22.04 pocl/LLVM is too old — the kernel build fails with `error: unknown target CPU 'generic'`, which kills **every** hashcat mode (including the JWT crack in C2). If you hit that, use the portable `crack.py` below — it's the same hash-and-compare loop in Python, so it always runs. (On a GPU host the hashcat commands above work and do billions/sec.)
+
+```bash
+python3 /lab/demo/crack.py md5 "$(cat md5.hash)" /lab/demo/wordlist.txt
+```
+
 | Command | What it does | Reads → Writes |
 |---|---|---|
 | `printf … \| md5sum` | make a raw unsalted MD5 (what a bad app stores) | → `md5.hash` |
-| `hashcat -m 0 -a 0 HASH WORDLIST` | dictionary attack, hash-mode 0 (raw MD5), attack-mode 0 (wordlist) | `md5.hash`,`wordlist.txt` → potfile |
-| `--force` | run on CPU (no GPU in the container) | — |
-| `--show` | print the cracked `hash:password` from the potfile | → prints |
+| `hashcat -m 0 -a 0 HASH WORDLIST --force` | dictionary attack, raw-MD5 mode — the real tool, **if** OpenCL builds | `md5.hash`,`wordlist.txt` → potfile |
+| `crack.py md5 HASH WORDLIST` | the same hash-and-compare loop in pure Python — **always works** | `md5.hash`,`wordlist.txt` → prints |
 
-> **You should see:** `…:hunter2` — cracked essentially instantly. On a real GPU this same mode does **billions/sec**, so any password in a wordlist (or short enough to brute) is gone. This is why **raw MD5/SHA for passwords is indefensible**.
+> **You should see:** `CRACKED: 'hunter2'` — found before you can blink. On a real GPU hashcat does **billions/sec**, so any password in a wordlist is gone instantly. This is why **raw MD5/SHA for passwords is indefensible**.
 
 ### B2. Salt forces per-user work (john)
 
@@ -201,21 +206,28 @@ python3 vuln_verify.py "$(cat none.jwt)"                      # naive verifier v
 
 ### C2. Weak HMAC secret — crack it, mint anything
 
-If HS256 is signed with a guessable secret, the attacker (holding only the token) brute-forces it offline, then signs **any** token:
+If HS256 is signed with a guessable secret, the attacker (holding only the token) brute-forces it offline, then signs **any** token. The standard tool is **hashcat** (`-m 16500` = JWT):
 
 ```bash
 hashcat -m 16500 -a 0 token.jwt /lab/demo/wordlist.txt --force          # -m 16500 = JWT (HS*)
 hashcat -m 16500 -a 0 token.jwt /lab/demo/wordlist.txt --force --show
+```
+
+> **Heads-up:** same as B1 — if hashcat dies with `error: unknown target CPU 'generic'`, use the portable cracker instead (it recomputes the HS256 signature for each candidate):
+
+```bash
+python3 /lab/demo/crack.py jwt "$(cat token.jwt)" /lab/demo/wordlist.txt
 # with the secret, forge an admin token that verifies cleanly:
 python3 -c "import jwt;t=jwt.encode({'sub':'alice','role':'admin'},'secret',algorithm='HS256');print('forged:',t);print('verifies:',jwt.decode(t,'secret',algorithms=['HS256']))"
 ```
 
 | Command | What it does | Reads → Writes |
 |---|---|---|
-| `hashcat -m 16500 -a 0 token.jwt W` | crack the HS256 **secret** from the token via a wordlist | `token.jwt`,`wordlist.txt` → potfile |
+| `hashcat -m 16500 -a 0 token.jwt W --force` | crack the HS256 **secret** from the token — the real tool, **if** OpenCL builds | `token.jwt`,`wordlist.txt` → potfile |
+| `crack.py jwt token.jwt W` | recompute the signature per wordlist entry until it matches — **always works** | `token.jwt`,`wordlist.txt` → prints |
 | re-sign with the found secret | mint a `role:admin` token the server will accept | → prints |
 
-> **You should see:** `…:secret` recovered, then a freshly forged admin token that **verifies**. **Fix:** HMAC secrets must be long and random (≥ 32 random bytes), never a dictionary word.
+> **You should see:** `CRACKED: 'secret'`, then a freshly forged admin token that **verifies**. **Fix:** HMAC secrets must be long and random (≥ 32 random bytes), never a dictionary word.
 
 ### C3. Algorithm confusion — RS256 verified as HS256
 

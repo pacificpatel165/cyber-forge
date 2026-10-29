@@ -36,7 +36,7 @@
 ```bash
 bash start-lab.sh                 # disposable Ubuntu, grouped under 'cyber-forge'
 bash /lab/setup.sh                # john, hashcat+pocl, argon2, mkpasswd, python3+pyjwt
-cp -r /lab/demo ~/demo            # wordlist.txt + forge_jwt.py + vuln_verify.py
+cp -r /lab/demo ~/demo            # wordlist.txt + crack.py + forge_jwt.py + vuln_verify.py
 ```
 
 ## 2. Hash a password (same password, different schemes)
@@ -52,13 +52,15 @@ echo 'alice:pw' | chpasswd ; getent shadow alice | cut -d: -f2   # the real stor
 ## 3. Crack hashes
 
 ```bash
-# fast unsalted hash (hashcat, CPU via pocl needs --force)
+# fast unsalted hash + JWT secret — portable, no GPU/OpenCL needed
 printf '%s' pw | md5sum | awk '{print $1}' > md5.hash
-hashcat -m 0     -a 0 md5.hash  wordlist.txt --force [--show]   # -m 0     raw MD5
-hashcat -m 16500 -a 0 token.jwt wordlist.txt --force [--show]   # -m 16500 JWT (HS*)
-# shadow crypt formats (john auto-detects $1$/$6$/$2b$)
+python3 crack.py md5 "$(cat md5.hash)" wordlist.txt             # raw MD5
+python3 crack.py jwt "$(cat token.jwt)" wordlist.txt           # HS256 JWT secret
+# shadow crypt formats (john auto-detects $1$/$6$/$2b$) — classic john handles these
 john --wordlist=wordlist.txt shadow.hashes ; john --show shadow.hashes
 john --test=3 --format=bcrypt | grep c/s                        # benchmark a scheme's c/s
+# real crackers at scale (need a working OpenCL/CUDA backend, e.g. a GPU host):
+#   hashcat -m 0 md5.hash wordlist --force ; hashcat -m 16500 token.jwt wordlist --force
 ```
 
 ## 4. Build / forge / verify a JWT
@@ -76,9 +78,8 @@ python3 vuln_verify.py "$TOKEN" [rsa_pub.pem]                    # naive-accepts
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `hashcat` says "No devices found/left" | no GPU in the container | add `--force` (runs on CPU via pocl) |
-| `john --format=raw-md5` -> "Unknown ciphertext format" | distro `john` is the classic build (no raw-md5/jwt) | use **hashcat** for raw-md5 (`-m 0`) and JWT (`-m 16500`); john for `$1$/$6$/$2b$` |
-| `hashcat --show` prints nothing | you disabled the potfile on the cracking run | run without `--potfile-disable`, then `--show` reads `~/.hashcat/hashcat.potfile` |
+| `hashcat … error: unknown target CPU 'generic'` | container pocl/LLVM too old for your CPU (common on newer Ryzen) — breaks EVERY hashcat mode | use `crack.py` (pure Python) for raw-md5 + JWT; hashcat needs a working OpenCL backend (GPU host / newer pocl) |
+| `john --format=raw-md5` -> "Unknown ciphertext format" | distro `john` is the classic build (crypt formats only) | john cracks `$1$/$6$/$2b$`; use `crack.py md5` / `crack.py jwt` for raw-md5 and JWT secrets |
 | `chpasswd` -> "pam_chauthtok() failed" | minimal container without PAM | `usermod -p "$(openssl passwd -6 pw)" alice` writes the field directly |
 | PyJWT refuses to sign HS256 with a PEM key | modern PyJWT blocks algorithm-confusion | that's the point — forge it by hand (`forge_jwt.py confuse`); pin `RS256` to defend |
 | argon2 "salt too short" | salt < 8 bytes | use an 8+ char salt |
