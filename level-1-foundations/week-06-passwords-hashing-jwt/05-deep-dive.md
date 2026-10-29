@@ -25,6 +25,57 @@ Here is what actually happens when you type your password into a bank's login pa
 
 **Where it's going (so the server never even sees it):** advanced schemes — **PAKE** (Password-Authenticated Key Exchange), such as **SRP** or **OPAQUE** — do client-side crypto so the server can verify you **without ever receiving the password**, which defeats both phishing and server-side leaks. Mainstream banking still uses TLS + server-side **argon2id/bcrypt**, which — done right (slow, salted, peppered, rate-limited, paired with MFA) — is solid.
 
+## The foundations, as one story — following a single password
+
+> A short detour that ties this week's threads together. Follow **one password** from your keyboard to the database and back at the next login. Every hard question about hashing is a *station* on that trip — this is the whole journey, start to end.
+
+### Station 1 — the wire: is TLS "foolproof"?
+
+The password leaves your keyboard and crosses the network. TLS wraps it (Week 5) — but *foolproof* is the wrong word. TLS is **computationally** secure: safe only because the math is *currently* too hard, not impossible. And it guards exactly one thing — data **in transit** — reaching three surfaces unevenly:
+
+![Is TLS foolproof — the wire, the endpoints, the trust model, and the quantum horizon](img/tls-three-surfaces.svg)
+
+- **the wire** — protected (confidentiality, integrity, authentication);
+- **the endpoints** — *not* protected: TLS ends at the server, so the plaintext still sits in your PC and briefly in server RAM, where malware reads it before or after encryption (the crypto was never broken — and it didn't matter);
+- **the trust model** — the soft spot: TLS proves you reached the cert-holder for *that* domain, not the one you *meant*; a rogue or mis-issued cert, or a loaded corporate root, defeats it without breaking any crypto.
+
+On the horizon: **quantum.** Shor's algorithm breaks the RSA/ECC key exchange, so adversaries **"harvest now, decrypt later"** — record today's TLS and crack it once a quantum machine exists (this even defeats forward secrecy). The fix is already shipping — **post-quantum hybrid key exchange** (ML-KEM / Kyber) — and for your **long-lived field devices** it's a live problem, not a future one. *Takeaway: TLS protects the journey, not the destination — the password still arrives as plaintext and has to be hashed at rest.*
+
+### Station 2 — the one-way door: a public algorithm you still can't reverse
+
+The password reaches the server and is **hashed** before storage. The surprise: the algorithm (SHA-256, bcrypt, argon2) is **completely public** — nothing to leak, nothing to reverse-engineer. Relying on a *secret* method is "security through obscurity," a known mistake; good crypto assumes the enemy has the blueprints (**Kerckhoffs's principle**).
+
+![Many different inputs collapse onto one fixed-size hash — forward is easy, backward has no inverse](img/hash-oneway-collapse.svg)
+
+So why can't you reverse it? Because a hash **destroys information**: an any-size input becomes a *fixed* 256-bit output, so infinitely many inputs collapse onto each hash. The original isn't hidden — it's **gone** (a public meat-grinder: you can buy the same model and still can't un-grind the burger). That's why cracking tools never *reverse* anything — they **guess forward**, hashing millions of candidates and comparing (exactly your Part B).
+
+### Station 3 — "but it's deterministic, so isn't it reversible?"
+
+A fair objection: comparison only works because the *same* password always yields the *same* hash — so the process is orderly and repeatable. But **deterministic ≠ reversible**. `15 mod 12 = 3` every single time (deterministic — which is what lets you compare), yet "3" never tells you the input was 15 (irreversible) — the same is true of multiply-by-zero, absolute value, and rounding. So a login **never compares plaintext to a hash**; it re-hashes what you typed and compares **hash-to-hash**, re-walking the one-way road to check you land on the same spot, never travelling back. (And **salt** is simply *part of the input* — same salt + same password → same hash — which is exactly why the salt is stored in the open, right beside the digest.)
+
+### Station 4 — then do two inputs ever collide?
+
+Yes — pigeonhole *guarantees* collisions exist; the only real question is **finding** one.
+
+![Collisions are guaranteed but unfindable — the birthday bound, and why passwords care about preimage not collisions](img/collision-birthday.svg)
+
+Two *specific* inputs colliding is `1/2^256` (pick the same atom in the universe twice). But *any* collision in a big pile follows the **birthday paradox** — reachable at only `2^(n/2)`, the square root of the space. That's why **MD5 (128-bit → 2^64)** and **SHA-1 (160-bit → 2^80)** fell while **SHA-256 (2^128)** stands. The twist for *passwords*: collisions barely matter — the attacker has *your* hash and needs a **preimage** (the full `2^256`, not halved), found only by guessing forward. **MD5 is unsafe for passwords because it's fast, not because it's collision-broken** — which is why the fix is salt + a slow KDF, not a bigger hash.
+
+### Station 5 — operating it over years: the algorithm ages, or the DB leaks
+
+Because hashes are one-way, you can **never convert** old hashes to a new algorithm — there's no plaintext to re-feed. Two triggers, two playbooks:
+
+![Two migration paths: invisible upgrade for a weak algorithm vs forced resets for a real breach, with the password onion in the middle](img/hash-migration-paths.svg)
+
+- **Weak algorithm, no breach (yet)** → migrate **invisibly**: **rehash-on-login** upgrades active users silently (the server holds the plaintext for an instant at login); the **password onion** — `argon2id(old_hash)` — upgrades the dormant millions as a background batch, no plaintext, no downtime.
+- **DB actually breached** → re-hashing can't un-steal the dumped copy; the only real fix is **invalidating** passwords: forced resets (staggered, risk-based) + session kill + MFA + notification.
+
+The **readiness** instinct is right, but timing is everything: don't keep a strong DB "on a shelf" to swap in *after* a breach — the attacker steals whatever is **live**. Make the live copy strong **now** (the onion), then unwrap to clean single-layer hashes on login over time. Real precedents: **Dropbox** had onion-wrapped *before* its 2012 dump surfaced in 2016 (those accounts held); **LinkedIn** stored unsalted SHA-1 and was mass-cracked (the cautionary opposite).
+
+### How the story ends — the one idea underneath all of it
+
+A password is never *un-done* — only **re-walked**. Every property falls out of that single fact: public yet safe (Kerckhoffs), deterministic yet irreversible (information destroyed), collision-guaranteed yet collision-proof in practice (`2^(n/2)`), and upgradeable without ever recovering a plaintext (the onion). **TLS guards the journey; hashing guards the destination; and because the math *ages*, the job is never finished** — which is why an architect thinks in *migration paths and quantum horizons*, not just "which algorithm today."
+
 ## Why "slow and memory-hard" actually works — the attacker economics
 
 A password hash isn't fighting mathematics; it's fighting **budget**. The defender runs the hash **once per login**; the attacker runs it **once per guess**, across billions of guesses, on the cheapest hardware they can rent.
