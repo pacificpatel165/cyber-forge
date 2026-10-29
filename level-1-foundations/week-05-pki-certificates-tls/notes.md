@@ -29,6 +29,51 @@
 
 ---
 
+# Glossary — abbreviations & keywords
+
+Quick lookup for every term this week throws at you. (The maths of keys is in the Week 4 glossary; device-fleet terms come from the NMS mTLS worked answer in 03-questions.md.)
+
+| Term | Meaning |
+|---|---|
+| **PKI** (Public Key Infrastructure) | the system that answers "does this public key really belong to who it claims?" - via a trusted CA's signature |
+| **X.509** | the standard certificate format |
+| **Certificate** | a signed document binding an **identity** (name) to a **public key** |
+| **CA** (Certificate Authority) | the trusted party that signs certificates |
+| **Root CA** | the self-signed trust anchor at the top of the chain (kept offline) |
+| **Intermediate / Issuing CA** | a CA signed by the root that does the day-to-day signing |
+| **Leaf / end-entity** | the server/device certificate at the bottom of the chain |
+| **Chain of trust** | leaf -> intermediate -> root; a verifier walks it up to a trusted root |
+| **Trust store** | the set of root CAs a client trusts (`/etc/ssl/certs`, the browser root program) |
+| **Subject / Issuer** | who the cert is *for* / who *signed* it |
+| **SAN** (Subject Alternative Name) | the hostnames/identities a cert is valid for (what the client checks) |
+| **CN** (Common Name) | the legacy subject-name field; **ignored** for hostname matching now |
+| **Serial number** | unique per issuer; used for revocation |
+| **Validity (notBefore / notAfter)** | the cert's lifetime window |
+| **basicConstraints** | `CA:TRUE/FALSE` - may this cert sign others? `pathlen` caps how many sub-CAs below it |
+| **keyUsage** | allowed key operations (`keyCertSign`, `digitalSignature`, `keyEncipherment`) |
+| **EKU** (Extended Key Usage) | the cert's purpose (`serverAuth`, `clientAuth`, `codeSigning`) |
+| **CSR** (Certificate Signing Request) | public key + identity sent to a CA to be signed into a cert |
+| **Self-signed** | issuer == subject (a root, or an untrusted standalone cert) |
+| **Path building / verification** | constructing + checking the chain to a trusted root |
+| **Revocation** | invalidating a cert before it expires |
+| **CRL** (Certificate Revocation List) | a signed list of revoked serial numbers |
+| **OCSP** (Online Certificate Status Protocol) | a live "is this serial revoked?" check; **OCSP stapling** = server attaches a fresh response |
+| **CT** (Certificate Transparency) | public append-only logs of every issued cert (detects mis-issuance); **SCT** = proof of logging |
+| **CAA** (Certification Authority Authorization) | a DNS record declaring *which* CAs may issue for a domain |
+| **ACME** | the automated cert-issuance protocol (Let's Encrypt) |
+| **mTLS** (mutual TLS) | both sides present + verify certs (`clientAuth` + `serverAuth`) |
+| **TLS / NETCONF-over-TLS** | transport security; the NMS<->device management channel |
+| **Call Home** (RFC 8071) | the device dials *out* to the NMS (works through NAT); device = TLS client |
+| **ClientHello / ServerHello** | the first TLS handshake messages (the client speaks first) |
+| **CertificateRequest / CertificateVerify** | the messages that *force* mutual auth / *prove* possession of the private key |
+| **verify error codes** | openssl: **10** expired · **18** self-signed · **20** unable to get local issuer · **62** hostname mismatch · **79** invalid CA cert |
+| **HSM** (Hardware Security Module) | tamper-resistant hardware that stores keys and signs without exposing them |
+| **TPM** (Trusted Platform Module) | an on-device secure chip; keys generated inside never leave |
+| **IDevID / LDevID** (IEEE 802.1AR) | a device's factory **birth cert** / its **operational cert** issued after onboarding |
+| **EST** (Enrollment over Secure Transport, RFC 7030) | the TLS-based protocol that carries a CSR to the CA and returns the signed cert |
+| **BRSKI** (Bootstrapping Remote Secure Key Infrastructure, RFC 8995) | zero-touch device onboarding using the IDevID |
+| **RA** (Registration Authority) | approves *who* may enroll (vets the IDevID) before the CA signs |
+
 # Reference
 
 ## 1. Setup (throwaway container)

@@ -24,6 +24,39 @@
 
 ---
 
+# Glossary — abbreviations & keywords
+
+Quick lookup for every term this week throws at you. (The trust *around* keys - CA, X.509, chains - is in the Week 5 glossary.)
+
+| Term | Meaning |
+|---|---|
+| **The 3 jobs** | **Confidentiality** (hide it) · **Integrity** (detect tampering) · **Authenticity** (prove who sent it) |
+| **Plaintext / Ciphertext** | the readable message / its encrypted form |
+| **Symmetric encryption** | one **shared** key encrypts *and* decrypts - fast, for bulk data |
+| **AES** (Advanced Encryption Standard) | the standard symmetric cipher; **AES-256** = 256-bit key |
+| **CBC / GCM** | AES modes: CBC (Cipher Block Chaining, integrity added separately) vs **GCM** (authenticated) |
+| **AEAD** (Authenticated Encryption with Associated Data) | encryption that *also* guarantees integrity (AES-GCM, ChaCha20-Poly1305) |
+| **IV / nonce** (Initialization Vector) | a unique per-message value so identical plaintext encrypts differently |
+| **PBKDF2** (Password-Based Key Derivation Function 2) | derives an encryption key from a password + salt |
+| **Salt** | random added before hashing/KDF so identical inputs differ |
+| **Asymmetric / public-key** | a **keypair**: public key encrypts/verifies, private key decrypts/signs |
+| **RSA** | the classic public-key algorithm (encryption + signatures) |
+| **ECC / ECDSA / ECDHE** | Elliptic-Curve Crypto; ECDSA = EC signatures, **ECDHE** = EC Diffie-Hellman Ephemeral (key agreement) |
+| **Diffie-Hellman (DH)** | two parties derive a **shared secret** over a public channel without ever sending it |
+| **Ephemeral / Forward secrecy** | a fresh per-session key (the "E" in ECDHE) so a later key leak can't decrypt past traffic |
+| **Hash** | a one-way, fixed-size digest - for integrity |
+| **SHA-256 / SHA-2** | the current secure hash family; **MD5 / SHA-1** = broken (collisions) |
+| **Collision** | two different inputs with the same hash - breaks a hash function |
+| **Digital signature** | sign with the **private** key, verify with the **public** key (authenticity + integrity + non-repudiation) |
+| **Hybrid encryption** | asymmetric to agree/exchange a key, then symmetric for the bulk data - **how TLS and PGP work** |
+| **Session key** | the symmetric key used for the actual traffic, derived during the handshake |
+| **TLS** (Transport Layer Security) | the protocol securing data in transit (HTTPS); TLS 1.3 is current |
+| **Handshake** | the TLS negotiation that authenticates and derives the session keys |
+| **PGP** (Pretty Good Privacy) | email/file encryption built on the hybrid model |
+| **PKI** (Public Key Infrastructure) | the trust *around* public keys - the whole of Week 5 |
+| **Key / Keypair** | the secret(s): symmetric = one shared key; asymmetric = public + private |
+| **PEM / base64** | text encodings for binary keys/data (`-----BEGIN...-----`) |
+
 # Reference
 
 ## 1. Setup (throwaway container)
