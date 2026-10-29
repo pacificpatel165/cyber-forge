@@ -2,6 +2,29 @@
 
 > One sitting, ~40 min. The mechanism under the lab — *why* slow hashes and signed tokens actually resist attackers — then the economics, the move to passkeys, and the AI/ML detection angle. Links are **optional**.
 
+## A real login — where a bank password is hashed (and where it isn't)
+
+Here is what actually happens when you type your password into a bank's login page. It clears up a misconception baked into the question most people ask: **your browser does *not* hash the password and send the hash.**
+
+![Bank login: the password rides inside TLS, the server hashes it, the DB stores only a slow salted hash](img/bank-login-flow.svg)
+
+**The sequence:**
+
+0. **TLS first (Week 5).** Before you submit anything, your browser and the bank complete a TLS handshake, so an **encrypted tunnel** already exists between you and the server. Everything below rides inside it.
+1. **You submit.** The browser sends `POST /login` with `{ username, password }`. The password is **plaintext inside the request body**, but the whole request is wrapped in TLS — so on the wire it is ciphertext, and a wiretap sees nothing usable.
+2. **The server looks you up.** The app server queries the DB for your record.
+3. **The DB returns your stored hash** — something like `$argon2id$v=19$m=65536,t=3,p=1$<salt>$<digest>`. The DB holds **no password and nothing reversible** — only the salt, the cost parameters, and the one-way digest.
+4. **The server hashes what you typed.** Using the **salt and parameters from your stored record**, it computes `argon2id(salt, params, entered_password)`. It does not "decrypt" anything — hashing is one-way; it simply re-runs the same recipe on what you typed.
+5. **Constant-time compare.** It compares the freshly computed digest to the stored one with a **constant-time** check, so response timing can't leak how many characters matched.
+6. **Result.** Match → the server creates a **session** (the `Set-Cookie` / token from Week 7) and you're in. No match → `401`, and after a few tries, **rate-limiting / lockout** (plus MFA — Week 7).
+
+**The two misconceptions this kills:**
+
+- **"The password is hashed in the browser and the hash is sent."** No — and you wouldn't want it to be. If the hash were what travels *and* what the server checks, then **the hash *is* the password**: anyone who grabs it (on the wire, or from the DB) can replay it — classic **pass-the-hash**. So the browser sends the password (inside TLS) and the **server** does the hashing.
+- **"Hashing is what protects the password on the network."** No. **TLS** protects it *in transit*; **the salted slow hash** protects it *at rest* in the database. Two different defences for two different places. The password is only ever in cleartext in **exactly two spots** — inside the TLS tunnel, and briefly in the server's RAM during step 4 — never on the wire in the clear, never on disk.
+
+**Where it's going (so the server never even sees it):** advanced schemes — **PAKE** (Password-Authenticated Key Exchange), such as **SRP** or **OPAQUE** — do client-side crypto so the server can verify you **without ever receiving the password**, which defeats both phishing and server-side leaks. Mainstream banking still uses TLS + server-side **argon2id/bcrypt**, which — done right (slow, salted, peppered, rate-limited, paired with MFA) — is solid.
+
 ## Why "slow and memory-hard" actually works — the attacker economics
 
 A password hash isn't fighting mathematics; it's fighting **budget**. The defender runs the hash **once per login**; the attacker runs it **once per guess**, across billions of guesses, on the cheapest hardware they can rent.
