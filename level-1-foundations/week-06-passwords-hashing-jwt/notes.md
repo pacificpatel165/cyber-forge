@@ -29,6 +29,41 @@
 
 ---
 
+# Glossary — abbreviations & keywords
+
+Quick lookup for every term this week throws at you. (PKI/key terms also appear in Week 5; token terms carry into Week 7.)
+
+| Term | Meaning |
+|---|---|
+| **Hash** | one-way function: same input -> fixed-size output, not reversible |
+| **KDF** (Key Derivation Function) | a deliberately slow/costly hash made for passwords (bcrypt, scrypt, argon2) |
+| **Salt** | unique per-user random mixed into the hash; kills rainbow tables + identical-password matches. **Not secret** |
+| **Pepper** | a single *secret* value kept outside the DB (in an HSM/env var); a DB-only breach can't crack without it |
+| **Work factor / cost** | the tunable rounds (bcrypt cost, argon2 time/memory) that make each guess expensive |
+| **bcrypt** (`$2b$`) | password KDF with a cost factor (2^cost rounds); cost range 4-31 |
+| **scrypt** | memory-hard password KDF |
+| **argon2 / argon2id** | current-best password KDF (Password Hashing Competition, 2015); knobs m=memory, t=time, p=parallelism; `id` = hybrid |
+| **yescrypt** (`$y$`) | Ubuntu's current default shadow scheme |
+| **md5crypt / sha256crypt / sha512crypt** | crypt(3) schemes `$1$` / `$5$` / `$6$` |
+| **MD5 / SHA-256** | fast general-purpose hashes - fine for integrity, wrong for passwords |
+| **Rainbow table** | a precomputed hash->password lookup; salting defeats it |
+| **/etc/shadow** | Linux password file: `user:$id$salt$digest:...` |
+| **c/s** | candidates (guesses) per second a cracker achieves |
+| **HMAC** (Hash-based Message Authentication Code) | a keyed hash `HMAC(secret, data)` - integrity + authenticity; **HS256 = HMAC-SHA256** |
+| **JWT** (JSON Web Token) | `header.payload.signature`, base64url - a signed set of claims |
+| **JWS / JWA** | JSON Web Signature / Algorithms - the standards behind JWT signing |
+| **Claim** | a JWT payload field: `sub`, `iss`, `aud`, `exp`, `iat`, `nbf`, plus app claims (`role`) |
+| **HS256** | symmetric JWT signing (one shared HMAC secret signs + verifies) |
+| **RS256 / ES256** | asymmetric JWT signing - RSA / ECDSA; private key signs, public key verifies |
+| **`alg:none`** | a JWT header claiming no signature - a bug if the server honours it |
+| **RSA / ECDSA** | public-key algorithms (Week 5); RS256 = RSA+SHA256, ES256 = ECDSA P-256+SHA256 |
+| **PEM** | the base64 `-----BEGIN...-----` text encoding for keys/certs |
+| **base64url** | URL-safe base64 (`-_`, no padding) - an **encoding, not encryption** (anyone can decode it) |
+| **CSR** (Certificate Signing Request) | a request to have a public key signed into a certificate (Week 5) |
+| **HSM** (Hardware Security Module) | tamper-resistant hardware that stores keys and signs **without exposing them** |
+| **TPM** (Trusted Platform Module) | an on-device secure chip; keys generated inside **never leave** |
+| **Credential stuffing** | replaying username/password pairs leaked from *other* breaches |
+
 # Reference
 
 ## 1. Setup (throwaway container)
@@ -85,6 +120,9 @@ python3 vuln_verify.py "$TOKEN" [rsa_pub.pem]                    # naive-accepts
 | `chpasswd` -> "pam_chauthtok() failed" | minimal container without PAM | `usermod -p "$(openssl passwd -6 pw)" alice` writes the field directly |
 | PyJWT refuses to sign HS256 with a PEM key | modern PyJWT blocks algorithm-confusion | that's the point — forge it by hand (`forge_jwt.py confuse`); pin `RS256` to defend |
 | argon2 "salt too short" | salt < 8 bytes | use an 8+ char salt |
+| `mkpasswd -m bcrypt -R 99` -> `crypt_gensalt: Invalid argument` | bcrypt cost range is **4-31** (very low values clamp up, e.g. `-R 1` -> `$2b$05$`) | pick cost 10-14; the lab uses 6 vs 12 to show the gap |
+| `argon2 -salt X ...` -> "unknown argument" | argon2 takes the **salt as a positional arg**, not a flag | `echo -n pw | argon2 <salt,8+ chars> -id -t 3 -m 16 -p 1 -e` |
+| no `vi`/`vim`/`nano`, and `/lab` is read-only | the base ubuntu:22.04 image ships no editor; the week folder is mounted read-only | copy files to `~/demo` to edit, or `apt install vim` inside the (disposable) box |
 
 ## 6. Tie-in + where this goes
 

@@ -31,6 +31,49 @@
 
 ---
 
+# Glossary — abbreviations & keywords
+
+Quick lookup for every term this week throws at you. (Token building blocks - JWT, HMAC, RS256, base64url - are in the Week 6 glossary.)
+
+| Term | Meaning |
+|---|---|
+| **OAuth2** | delegated **authorization** - an app gets a scoped token to act for you, not your password |
+| **OIDC** (OpenID Connect) | an **authentication** layer on top of OAuth2; adds the id_token (who you are) |
+| **IdP** (Identity Provider) | the authorization server that authenticates users + issues tokens (Okta, Entra ID, Keycloak) |
+| **The 4 roles** | **resource owner** (you) / **client** (the app) / **authorization server** (the IdP) / **resource server** (the API) |
+| **Grant type** | how a client gets a token: `authorization_code`, `client_credentials`, `device_code`, `refresh_token` |
+| **Authorization code** | a short, one-time code the client exchanges for tokens |
+| **PKCE** (Proof Key for Code Exchange) | binds the code to the client: `code_challenge = SHA256(code_verifier)` |
+| **code_verifier / code_challenge** | the PKCE secret, and the hash of it sent up front |
+| **client_credentials** | the machine-to-machine grant (a service authenticates as *itself*) - the NMS<->service case |
+| **access_token** | short-lived bearer token **for the API** (resource server) |
+| **refresh_token** | long-lived, revocable token used to get new access tokens |
+| **id_token** | an OIDC **JWT for the client** that identifies the user |
+| **Scope** | what a token is allowed to do (`openid`, `email`, `device:read`) |
+| **Bearer token** | a token where possession = access ("the bearer may use it") |
+| **JWKS** (JSON Web Key Set) | the endpoint publishing public keys used to verify tokens |
+| **Discovery** (`/.well-known/openid-configuration`) | the IdP's machine-readable self-description |
+| **userinfo** | the OIDC endpoint returning user claims for a valid access token |
+| **`state`** | a random value tying the auth response to the user's session - blocks **CSRF on the callback** |
+| **`nonce`** | a value binding an id_token to one auth request - replay protection |
+| **MFA** (Multi-Factor Authentication) | require factors from >=2 categories: **know / have / are** |
+| **TOTP** (Time-based One-Time Password, RFC 6238) | a 6-digit code from `shared secret + current time` |
+| **HOTP** (HMAC-based One-Time Password) | the counter-based variant of the same algorithm |
+| **WebAuthn / FIDO2** | the web standard for passkeys - origin-bound public-key login |
+| **Passkey** | an asymmetric credential (private key on the device, public key at the site) - **phishing-resistant** |
+| **Phishing-resistant** | login that can't be relayed because the signature is bound to the real **origin** |
+| **MFA fatigue / bombing** | spamming push prompts until the user taps "approve" |
+| **SSO** (Single Sign-On) | log in once, use many apps |
+| **SAML** | the older XML-based SSO standard (OIDC is the JSON/REST successor) |
+| **ROPC** | Resource Owner Password Credentials - the **deprecated** "password" grant |
+| **Session** | the logged-in state the server keeps for you (usually a cookie) |
+| **Secure / HttpOnly / SameSite** | the three session-cookie flags: HTTPS-only / no-JS-read / no-cross-site |
+| **CSRF** (Cross-Site Request Forgery) | tricking your browser into using your session on another site - `SameSite` blocks it |
+| **XSS** (Cross-Site Scripting) | injected JavaScript - `HttpOnly` stops it reading the cookie |
+| **Session fixation** | planting a known session ID *before* login - fix: **rotate the ID on login** |
+| **Session hijacking** | stealing the session cookie/token to ride the session |
+| **NACM** | NETCONF Access Control Model - next week's authorization topic |
+
 # Reference
 
 ## 1. Setup + start the mock provider
