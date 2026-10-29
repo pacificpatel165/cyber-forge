@@ -159,17 +159,32 @@ john --show shadow.hashes
 
 ### B3. The work factor is the real defence
 
-Salt stops precomputation; a **slow** hash stops bulk guessing. Compare bcrypt at two costs and watch john's **c/s** (candidates per second):
+Salt stops precomputation; a **slow** hash stops bulk guessing. Compare bcrypt at two costs. First, feel the cost directly — the time to compute **one** hash is the defender's cost per login, and the inverse of the attacker's guess rate:
 
 ```bash
 echo "weak:$(mkpasswd -m bcrypt -R 6  hunter2)"  > bc6.hash
 echo "strong:$(mkpasswd -m bcrypt -R 12 hunter2)" > bc12.hash
-cat bc6.hash bc12.hash                 # note $2b$06$ vs $2b$12$
-john --wordlist=/lab/demo/wordlist.txt bc6.hash  ; john --show bc6.hash
-john --wordlist=/lab/demo/wordlist.txt bc12.hash ; john --show bc12.hash
+cat bc6.hash bc12.hash                             # note $2b$06$ vs $2b$12$
+time mkpasswd -m bcrypt -R 6  hunter2 >/dev/null   # ~0.01 s
+time mkpasswd -m bcrypt -R 12 hunter2 >/dev/null   # ~0.25 s  (each +1 to the cost DOUBLES it)
 ```
 
-> **You should see:** both crack (the password is in the list), but john reports a **much lower c/s for cost 12 than cost 6** — each `+1` of cost **doubles** the work, so 06→12 is ~**64× slower per guess**. Against a real wordlist (rockyou, 14M entries) that is the difference between minutes and weeks. Tune production cost so one login takes ~0.25–0.5 s.
+Now crack both and watch the **crack time** climb with the cost:
+
+```bash
+python3 /lab/demo/crack.py bcrypt "$(cut -d: -f2 bc6.hash)"  /lab/demo/wordlist.txt
+python3 /lab/demo/crack.py bcrypt "$(cut -d: -f2 bc12.hash)" /lab/demo/wordlist.txt
+```
+
+| Command | What it does | Reads → Writes |
+|---|---|---|
+| `time mkpasswd -m bcrypt -R N` | compute one bcrypt hash at cost N — the defender's cost per login | → prints time |
+| `cut -d: -f2 bcN.hash` | strip the `label:` prefix, leaving just the `$2b$…` hash | → the hash |
+| `crack.py bcrypt HASH WORDLIST` | try each wordlist entry with the real `bcrypt.checkpw` | prints secret + time |
+
+> **You should see:** cost 12 takes roughly **50–64× longer** than cost 6 — both to *hash* (the `time` lines) and to *crack* (over this wordlist, ~0.1 s vs ~7 s). Each `+1` of cost **doubles** the work. Both still crack because the password is in the list, but the per-guess cost is the whole game: against rockyou (14M entries) cost 12 is the difference between **minutes and weeks**. Tune production cost so one login takes ~0.25–0.5 s.
+
+> **Why `crack.py` and not `john` here?** the distro `john` loaded the salted `$6$` hashes in B2, but this build **can't load bcrypt `$2b$` from a file** — it reports `No password hashes loaded (see FAQ)`. `crack.py bcrypt` calls the real `bcrypt.checkpw`, so it always works. (`john --test --format=bcrypt` still *benchmarks* the scheme; it just can't crack a `$2b$` file here. At scale the GPU tool is `hashcat -m 3200`.)
 
 ---
 

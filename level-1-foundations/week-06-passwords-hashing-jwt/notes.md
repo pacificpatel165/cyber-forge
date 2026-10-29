@@ -54,10 +54,11 @@ echo 'alice:pw' | chpasswd ; getent shadow alice | cut -d: -f2   # the real stor
 ```bash
 # fast unsalted hash + JWT secret — portable, no GPU/OpenCL needed
 printf '%s' pw | md5sum | awk '{print $1}' > md5.hash
-python3 crack.py md5 "$(cat md5.hash)" wordlist.txt             # raw MD5
-python3 crack.py jwt "$(cat token.jwt)" wordlist.txt           # HS256 JWT secret
-# shadow crypt formats (john auto-detects $1$/$6$/$2b$) — classic john handles these
-john --wordlist=wordlist.txt shadow.hashes ; john --show shadow.hashes
+python3 crack.py md5    "$(cat md5.hash)"  wordlist.txt         # raw MD5
+python3 crack.py jwt    "$(cat token.jwt)" wordlist.txt        # HS256 JWT secret
+python3 crack.py bcrypt "$(cut -d: -f2 bc.hash)" wordlist.txt  # bcrypt $2b$ (needs python3-bcrypt)
+# salted sha512crypt with john ($6$ loads fine; this john build does NOT load bcrypt $2b$):
+john --wordlist=wordlist.txt shadow6.hashes ; john --show shadow6.hashes
 john --test=3 --format=bcrypt | grep c/s                        # benchmark a scheme's c/s
 # real crackers at scale (need a working OpenCL/CUDA backend, e.g. a GPU host):
 #   hashcat -m 0 md5.hash wordlist --force ; hashcat -m 16500 token.jwt wordlist --force
@@ -79,7 +80,8 @@ python3 vuln_verify.py "$TOKEN" [rsa_pub.pem]                    # naive-accepts
 | Symptom | Cause | Fix |
 |---|---|---|
 | `hashcat … error: unknown target CPU 'generic'` | container pocl/LLVM too old for your CPU (common on newer Ryzen) — breaks EVERY hashcat mode | use `crack.py` (pure Python) for raw-md5 + JWT; hashcat needs a working OpenCL backend (GPU host / newer pocl) |
-| `john --format=raw-md5` -> "Unknown ciphertext format" | distro `john` is the classic build (crypt formats only) | john cracks `$1$/$6$/$2b$`; use `crack.py md5` / `crack.py jwt` for raw-md5 and JWT secrets |
+| `john --format=raw-md5` -> "Unknown ciphertext format" | distro `john` is the classic build (crypt formats only) | john cracks `$1$/$6$`; use `crack.py md5` / `crack.py jwt` for raw-md5 and JWT secrets |
+| `john` on a `$2b$` file: "No password hashes loaded" | this john build won't load bcrypt from a file | crack bcrypt with `crack.py bcrypt`; `john --test --format=bcrypt` still benchmarks |
 | `chpasswd` -> "pam_chauthtok() failed" | minimal container without PAM | `usermod -p "$(openssl passwd -6 pw)" alice` writes the field directly |
 | PyJWT refuses to sign HS256 with a PEM key | modern PyJWT blocks algorithm-confusion | that's the point — forge it by hand (`forge_jwt.py confuse`); pin `RS256` to defend |
 | argon2 "salt too short" | salt < 8 bytes | use an 8+ char salt |

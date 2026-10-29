@@ -9,7 +9,7 @@ Spin up a fresh box (`bash start-lab.sh`, then `bash /lab/setup.sh`, then `cp -r
 1. **Store it.** Produce the **same password** as md5crypt, sha512crypt, bcrypt (cost 12), and argon2id. Say in one line which you'd ship and why.
 2. **Crack a fast hash.** Make a raw unsalted MD5 of a wordlist password and crack it with `crack.py`. Note how fast it falls.
 3. **Feel the salt.** Make two sha512crypt hashes of the **same** password with **different** salts; crack both with `john`; say why the attacker got no discount.
-4. **Feel the work factor.** Make bcrypt cost 6 and cost 12 of a wordlist password; crack both; report the **c/s** difference and what it means against rockyou.
+4. **Feel the work factor.** Make bcrypt cost 6 and cost 12 of a wordlist password; crack both with `crack.py bcrypt`; report the **crack-time** difference and what it means against rockyou.
 5. **Forge a JWT three ways.** Mint an HS256 token, then (a) `alg:none` to `role:admin`, (b) crack the secret with `crack.py` and re-sign as admin, (c) show a verifier that **rejects** both.
 6. **Write the one-paragraph finding** for an API that signs JWTs with a 6-character secret and never checks `aud`.
 
@@ -45,8 +45,8 @@ Both crack to `hunter2`, but john tried the list **per salt** — identical pass
 ```bash
 echo "w:$(mkpasswd -m bcrypt -R 6  hunter2)"  > bc6.hash
 echo "s:$(mkpasswd -m bcrypt -R 12 hunter2)" > bc12.hash
-john --wordlist=~/demo/wordlist.txt bc6.hash   # watch c/s
-john --wordlist=~/demo/wordlist.txt bc12.hash  # far lower c/s
+python3 ~/demo/crack.py bcrypt "$(cut -d: -f2 bc6.hash)"  ~/demo/wordlist.txt   # ~0.1 s
+python3 ~/demo/crack.py bcrypt "$(cut -d: -f2 bc12.hash)" ~/demo/wordlist.txt   # ~7 s
 ```
 Cost 12 runs ~**64×** slower per guess than cost 6 (6 doublings). Against rockyou (14M) that's minutes vs weeks.
 
