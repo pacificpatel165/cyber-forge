@@ -6,6 +6,7 @@
 
 ## Contents
 
+- [Abbreviations (quick reference)](#abbreviations-quick-reference)
 - [The problem OAuth2 solves](#the-problem-oauth2-solves)
 - [The four roles](#the-four-roles)
 - [Grant types — pick the right flow](#grant-types--pick-the-right-flow)
@@ -17,6 +18,34 @@
 - [Your NETCONF / NMS tie-in](#your-netconf--nms-tie-in)
 - [What's current vs broken (2026)](#whats-current-vs-broken-2026)
 - [The through-line](#the-through-line)
+
+---
+
+## Abbreviations (quick reference)
+
+Skim this once, then refer back as the terms appear below.
+
+| Term | Expands to | In one line |
+|---|---|---|
+| **OAuth2** | Open Authorization 2.0 | delegated **authorization** — an app gets a scoped token, not your password |
+| **OIDC** | OpenID Connect | a thin **authentication** layer on OAuth2 — adds the `id_token` (*who* logged in) |
+| **IdP** | Identity Provider | the Authorization Server that authenticates you (Okta, Entra ID, Keycloak) |
+| **SSO** | Single Sign-On | log in once, use many apps |
+| **SPA** | Single-Page Application | a browser app (React/Angular) — a "public" client that can't keep a secret |
+| **PKCE** | Proof Key for Code Exchange | binds the auth code to the client that started the flow |
+| **JWT** | JSON Web Token | a signed, self-describing token (Week 6) |
+| **JWKS** | JSON Web Key Set | the Authorization Server's public keys, used to verify token signatures |
+| **MFA** | Multi-Factor Authentication | require a second factor from a different category |
+| **TOTP** | Time-based One-Time Password | RFC 6238 — a 6-digit code from `secret + current time` |
+| **HOTP** | HMAC-based One-Time Password | the counter-based cousin of TOTP |
+| **SMS** | Short Message Service | text-message codes — phishable, SIM-swappable |
+| **WebAuthn / FIDO2** | Web Authentication / Fast IDentity Online 2 | the passkey standard — origin-bound, phishing-resistant |
+| **CSRF** | Cross-Site Request Forgery | tricking your browser into sending an authenticated request |
+| **XSS** | Cross-Site Scripting | attacker JavaScript running inside your page |
+| **ROPC** | Resource Owner Password Credentials | a deprecated grant where the app handles your password |
+| **API** | Application Programming Interface | the Resource Server endpoint a token calls |
+| **NMS** | Network Management System | your domain — the platform that manages network devices |
+| **NETCONF / RESTCONF** | Network Configuration / REST Configuration | the protocols the NMS uses to configure devices |
 
 ---
 
@@ -35,6 +64,8 @@ Every OAuth2 flow has the same cast:
 
 The client never sees the password; it gets a **token** from the authorization server and presents it to the resource server.
 
+![The four roles and who talks to whom — the client collects a token from the Authorization Server and spends it at the Resource Server](img/oauth-four-roles.svg)
+
 ## Grant types — pick the right flow
 
 The **grant type** is how the client obtains the token. Use the right one:
@@ -45,6 +76,8 @@ The **grant type** is how the client obtains the token. Use the right one:
 - **Deprecated:** **implicit** (tokens in the URL — leaks) and **password/ROPC** (the app handles the password — defeats the point). Don't use these.
 
 ## PKCE — why the modern flow is safe
+
+![The authorization-code + PKCE flow — who talks to whom, and what PKCE binds](img/oauth-pkce-flow.svg)
 
 A **public client** (a mobile app, a SPA) can't keep a secret — anyone can unpack the app. So an attacker who **intercepts the authorization code** could redeem it. **PKCE (Proof Key for Code Exchange)** fixes this:
 
@@ -64,23 +97,29 @@ OAuth2 gives you an **access token** and (usually) a **refresh token**. **OpenID
 | **refresh_token** | the **authorization server** | get a new access token without re-login | long, revocable |
 | **id_token** (OIDC) | the **client** | "*who* logged in" — a signed JWT with `sub`, `iss`, `aud`, `nonce` | short |
 
+![The three tokens — who holds each and what it's for](img/token-types.svg)
+
 The rule of thumb: **the access token is for the API, the id_token is for the client.** A client should *read* the id_token (who is this user) and *send* the access token (to call the API) — never inspect or trust the access token's contents itself. OIDC also standardises **discovery** (`/.well-known/openid-configuration`), the **JWKS** endpoint (public keys to verify id_tokens), and **userinfo** (claims about the user). You'll hit all of these in the lab.
 
 ## MFA — the second factor
 
-A password is one factor ("know"). **MFA** requires a second, from a different category:
+![The three factors, and why a passkey resists phishing where TOTP can't](img/mfa-factors.svg)
+
+A password is one factor ("know"). **MFA (Multi-Factor Authentication)** requires a second, from a different category:
 
 - **Something you know** — password, PIN.
 - **Something you have** — a phone (TOTP app), a hardware key, a passkey.
 - **Something you are** — fingerprint, face.
 
-Common second factors, weakest to strongest: **SMS code** (phishable, SIM-swappable) < **TOTP** (RFC 6238 — a 6-digit code from `shared secret + current time`) ≈ **push** (phishable via "MFA fatigue") < **WebAuthn / passkeys** (phishing-resistant). You'll generate and verify TOTP codes by hand.
+Common second factors, weakest to strongest: **SMS code** (phishable, SIM-swappable) < **TOTP** (Time-based One-Time Password, RFC 6238 — a 6-digit code from `shared secret + current time`) ≈ **push** (phishable via "MFA fatigue") < **WebAuthn / passkeys** (phishing-resistant). You'll generate and verify TOTP codes by hand.
 
 ## Why TOTP is phishable and passkeys are not
 
 TOTP and SMS share a fatal weakness: **you type the code into whatever site asked for it.** A phishing page relays your password *and* your TOTP code to the real site in real time — the code is valid, so it works. **WebAuthn / passkeys** close this: a passkey is an **asymmetric keypair** (Week 5's idea) where the private key never leaves your device, the site stores only the **public key**, and login is a **signed challenge bound to the site's origin**. On a lookalike phishing site the origin differs, so the signature won't verify for the real site — there is **no code to relay**. You'll see this defeat phishing in ~30 lines of code.
 
 ## Sessions and cookies
+
+![A session cookie's flags — and the attack each one stops](img/session-cookie.svg)
 
 After you authenticate, the server keeps you logged in with a **session** — usually a random **session ID in a cookie** (server-side session) or a token. The cookie's flags are its security:
 
