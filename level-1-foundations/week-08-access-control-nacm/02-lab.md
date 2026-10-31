@@ -28,8 +28,16 @@ Each command block is followed by a short **what it does / what you should see /
 
 ## Set up the box
 
+> **Fastest path** — from your WSL repo:
+>
+> ```bash
+> cd ~/MyWorkSpace/AI_Projects/Cyber-Forge/level-1-foundations/week-08-access-control-nacm
+> bash start-lab.sh
+> ```
+>
+> Then inside the container:
+
 ```bash
-bash start-lab.sh
 bash /lab/setup.sh                 # python3, jq, creates user 'alice'
 cp -r /lab/demo ~/demo && cd ~/demo
 jq . nacm-ruleset.json             # the NACM config you'll reason about in Part C
