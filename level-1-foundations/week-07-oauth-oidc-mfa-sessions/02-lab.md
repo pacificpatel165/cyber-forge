@@ -47,6 +47,12 @@ Each command block is followed by a **Command · What it does · Result** table.
 
 The `demo/` folder holds `mock_idp.py` (the provider), `jwtdecode.py` (decode a token's header+payload), and `passkey_demo.py` (the phishing-resistance demo).
 
+**What you just started — the client, the server, and its routes:**
+
+![Lab architecture: the client (curl) and the mock provider's routes — what each GET/POST does](img/lab-architecture.svg)
+
+`mock_idp.py` is a single Python process that plays **both** OAuth roles — the **Authorization Server** (issues tokens at `/authorize` and `/token`) and the **Resource Server / API** (checks them at `/userinfo`). Each route's method and purpose is in the diagram above; the lab is just you (curl, the *client*) calling those routes in order. Real deployments split these roles across separate services over HTTPS — the lab collapses them into one loopback server so the whole flow fits on one screen.
+
 ---
 
 ## Part A — Basic (Tue): OAuth2/OIDC anatomy + PKCE (~15 min)
@@ -105,6 +111,12 @@ curl -s -X POST 127.0.0.1:9000/token \
   -d redirect_uri=http://localhost/cb -d client_id=lab-client > tokens.json
 python3 -m json.tool tokens.json
 ```
+
+Those three tokens are the heart of OIDC — and each has a **different audience and destination**. Here is the architecture of who issues each, who holds it, and who it's for:
+
+![The three tokens across client and server — id_token for the client, access_token for the API, refresh_token back to the token endpoint](img/token-flow.svg)
+
+The rule to carry away: the **id_token** is the client's proof of *who* logged in (its `aud` is the **client**, so the client reads it and never forwards it); the **access_token** is the key the client presents to the **API** (its `aud` is `device-api`, short-lived); the **refresh_token** is an opaque ticket the client keeps and sends **only back to `/token`** to mint fresh access tokens without a new login.
 
 ### B3. Decode the tokens — id_token (who) vs access_token (what)
 
