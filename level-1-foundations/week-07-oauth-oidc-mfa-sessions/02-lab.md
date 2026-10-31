@@ -92,9 +92,11 @@ echo "challenge (sent to the auth server)    : $CHALLENGE"
 
 ## Part B — Intermediate (Wed): the auth-code + PKCE flow (~35 min)
 
-### B1. Authorize → get a one-time code
+> **Read this first — who runs what.** Every command in Part B is run by **you, the client** (`curl` in the lab box). The server is `mock_idp.py` — already running, it only ever *responds*; you never run anything "on the server" by hand. What changes step to step is **which server role you call**: the **Authorization Server** (`GET /authorize`, `POST /token`) or the **Resource Server / API** (`GET /userinfo`). Each step carries a banner — **Client → ⟨role⟩ · `METHOD /path`** — so you always know which box on the lab-architecture diagram you are talking to.
 
-The client sends the user to the authorization server with its **challenge**; the server authenticates the user (our mock auto-consents) and **redirects back with a `code`**:
+### B1 · Client → Authorization Server · `GET /authorize`
+
+**Goal — get a one-time `code`.** You send the server your **`code_challenge`** (the *public hash* of your secret verifier from Part A). The server authenticates the user (our mock auto-consents), stores that challenge against the new code, and **redirects back** with `?code=…`.
 
 ```bash
 CODE=$(curl -s -o /dev/null -w '%{redirect_url}' \
@@ -103,7 +105,11 @@ CODE=$(curl -s -o /dev/null -w '%{redirect_url}' \
 echo "authorization code: $CODE"
 ```
 
-### B2. Exchange the code **+ the verifier** for tokens
+**Reading the command:** `-o /dev/null` discards the (empty) body; `-w '%{redirect_url}'` prints the **`Location`** header the server redirected to; `sed` extracts the `code=` value from that URL. So `$CODE` is exactly what a browser would have carried back to your app's `redirect_uri`. Note what you did **not** send — the secret `code_verifier` itself. Only its hash (`$CHALLENGE`) left the client. Hold that thought for B5.
+
+### B2 · Client → Authorization Server · `POST /token`
+
+**Goal — swap the code for tokens.** Now you send **both** the `code` **and** the original secret **`code_verifier`**. The server recomputes `SHA256(code_verifier)` and checks it equals the `code_challenge` it stored in B1; on a match it mints tokens. *This is step 1 → 2 on the token-flow diagram below: your POST, and its `200 OK` carrying three tokens.*
 
 ```bash
 curl -s -X POST 127.0.0.1:9000/token \
@@ -112,25 +118,46 @@ curl -s -X POST 127.0.0.1:9000/token \
 python3 -m json.tool tokens.json
 ```
 
-Those three tokens are the heart of OIDC — and each has a **different audience and destination**. Here is the architecture of who issues each, who holds it, and who it's for:
+**What comes back — the `200 OK` body, saved to `tokens.json`:**
+
+```json
+{
+  "token_type": "Bearer",
+  "expires_in": 300,
+  "scope": "openid email device:read",
+  "access_token": "eyJ...   <- signed JWT, aud = device-api",
+  "id_token":     "eyJ...   <- signed JWT, aud = lab-client",
+  "refresh_token": "a long opaque string"
+}
+```
+
+Three tokens in one response — the heart of OIDC, and each has a **different audience and destination**. Here is the architecture of who issues each, who holds it, and who it's for:
 
 ![The three tokens across client and server — id_token for the client, access_token for the API, refresh_token back to the token endpoint](img/token-flow.svg)
 
 The rule to carry away: the **id_token** is the client's proof of *who* logged in (its `aud` is the **client**, so the client reads it and never forwards it); the **access_token** is the key the client presents to the **API** (its `aud` is `device-api`, short-lived); the **refresh_token** is an opaque ticket the client keeps and sends **only back to `/token`** to mint fresh access tokens without a new login.
 
-### B3. Decode the tokens — id_token (who) vs access_token (what)
+### B3 · Client (local, no network) · decode the two JWTs
+
+**Goal — see the difference with your own eyes.** This runs **entirely on the client**: decoding a JWT needs no server, because its header and payload are just **base64url** (Week 6). You are *reading* the tokens here, not verifying them.
 
 ```bash
 python3 ~/demo/jwtdecode.py "$(python3 -c "import json;print(json.load(open('tokens.json'))['id_token'])")"
 python3 ~/demo/jwtdecode.py "$(python3 -c "import json;print(json.load(open('tokens.json'))['access_token'])")"
 ```
 
-### B4. Use the access token at the API
+**Compare the two:** the **id_token**'s `aud` is `lab-client` (it is *for you, the client*); the **access_token**'s `aud` is `device-api` (it is *for the API*). Same login, two tokens, two audiences — that is the whole point.
+
+### B4 · Client → Resource Server / API · `GET /userinfo`
+
+**Goal — actually use the access token.** You present it as a **`Bearer`** token; the API (a different role on the same mock) **verifies** it — RS256 signature (public key from `/jwks`) + `aud=device-api` + `iss` — and only then returns data. *This is step 4 → 6 on the token-flow diagram.*
 
 ```bash
 AT=$(python3 -c "import json;print(json.load(open('tokens.json'))['access_token'])")
 curl -s -H "Authorization: Bearer $AT" 127.0.0.1:9000/userinfo
 ```
+
+**Why it works:** the token was signed with the Authorization Server's private key; the API checks it with the matching **public** key. You never sent a password to the API — the verified token *is* your proof.
 
 | Command | What it does | Result |
 |---|---|---|
@@ -142,23 +169,38 @@ curl -s -H "Authorization: Bearer $AT" 127.0.0.1:9000/userinfo
 
 > **You should see:** three tokens; the **id_token**'s `aud` is the **client** (`lab-client`), the **access_token**'s `aud` is the **API** (`device-api`) — that's the "id_token for the client, access_token for the API" rule, live. `/userinfo` returns Alice's claims only because the token verifies.
 
-### B5. Forge-tests — what the flow resists
+### B5 · Forge-tests — three attacks, and exactly what makes each fail
+
+Here **you play the attacker**. Read the comment above each command — it says who you are pretending to be and, crucially, **what you send wrong**.
 
 ```bash
-# (a) PKCE: get a FRESH code, then redeem it with the WRONG verifier -> rejected
+# (a) STOLEN CODE, WRONG VERIFIER.
+#     A code grabbed from the redirect URL is useless without the verifier —
+#     and the verifier NEVER left the real client (B1 sent only its hash).
+#     So: mint a fresh code bound to the REAL $CHALLENGE, then try to redeem it
+#     with a DIFFERENT secret, the way an attacker who only has the code must.
+WRONG_VERIFIER=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-48)
+echo "real  verifier (victim's, never on the wire): $VERIFIER"
+echo "wrong verifier (attacker's guess)           : $WRONG_VERIFIER"
 CODE2=$(curl -s -o /dev/null -w '%{redirect_url}' "127.0.0.1:9000/authorize?response_type=code&client_id=lab-client&redirect_uri=http://localhost/cb&scope=openid&code_challenge=$CHALLENGE&code_challenge_method=S256" | sed -n 's/.*code=\([^&]*\).*/\1/p')
-curl -s -X POST 127.0.0.1:9000/token -d grant_type=authorization_code -d code=$CODE2 -d code_verifier=NOT-THE-REAL-VERIFIER -d redirect_uri=http://localhost/cb
-# (b) tampered token at the API -> rejected (Week 6's lesson, live)
-curl -s -H "Authorization: Bearer ${AT}x" 127.0.0.1:9000/userinfo
-# (c) codes are single-use: replay the already-spent code from B1 -> invalid_grant
-curl -s -X POST 127.0.0.1:9000/token -d grant_type=authorization_code -d code=$CODE -d code_verifier=$VERIFIER -d redirect_uri=http://localhost/cb
+curl -s -X POST 127.0.0.1:9000/token -d grant_type=authorization_code -d code=$CODE2 -d code_verifier=$WRONG_VERIFIER -d redirect_uri=http://localhost/cb -d client_id=lab-client; echo
+
+# (b) TAMPERED TOKEN. Append one character to the access token, then call the API.
+curl -s -H "Authorization: Bearer ${AT}x" 127.0.0.1:9000/userinfo; echo
+
+# (c) REPLAY. Reuse $CODE from B1 — the one you already spent in B2.
+curl -s -X POST 127.0.0.1:9000/token -d grant_type=authorization_code -d code=$CODE -d code_verifier=$VERIFIER -d redirect_uri=http://localhost/cb -d client_id=lab-client; echo
 ```
 
-> **You should see:** (a) `invalid_grant … PKCE code_verifier does not match` — a stolen code is useless without the verifier; (b) `invalid_token` — the API checks the signature; (c) `invalid_grant … already-used code` — codes burn after one use. Those three are the backbone of why this flow is safe.
+> **You should see — and exactly why:**
+>
+> - **(a)** `invalid_grant … PKCE code_verifier does not match code_challenge`. When `/authorize` issued `$CODE2`, the server stored `code_challenge = SHA256($VERIFIER)`. At redemption it computes `SHA256($WRONG_VERIFIER)`, compares the two hashes, and they differ — so it refuses. The real verifier was **never transmitted** (B1 sent only its hash), so an attacker who sniffs the `code` out of the redirect URL still cannot finish the swap. *That is precisely what PKCE buys you.*
+> - **(b)** `invalid_token`. The extra `x` breaks the RS256 signature; the API rejects the token **before it trusts a single claim** (Week 6, live).
+> - **(c)** `invalid_grant … unknown or already-used code`. The server deleted (`pop`ped) the code the instant it was redeemed in B2, so it no longer exists — codes burn after one use, which kills replay.
 
-### B6. Client credentials — the machine-to-machine (NMS ↔ service) grant
+### B6 · Client → Authorization Server · `POST /token` (client_credentials)
 
-No user, no PKCE: a service authenticates as **itself** and gets a scoped token — your NMS service-account case.
+**No user, no PKCE.** Here the client *is* a service, authenticating as **itself** for a scoped token — your NMS service-account case. Same `/token` endpoint as B2, but a different `grant_type`, and the response carries **only an access_token** (no id_token — there is no human to identify; no refresh_token — the service just re-authenticates when it needs a new one).
 
 ```bash
 curl -s -X POST 127.0.0.1:9000/token -d grant_type=client_credentials -d client_id=nms-service -d scope=device:read > svc.json
