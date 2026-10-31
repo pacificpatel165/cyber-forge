@@ -44,6 +44,8 @@ Skim this once, then refer back as the terms appear below.
 | **XSS** | Cross-Site Scripting | attacker JavaScript running inside your page |
 | **ROPC** | Resource Owner Password Credentials | a deprecated grant where the app handles your password |
 | **API** | Application Programming Interface | the Resource Server endpoint a token calls |
+| **Bearer token** | — | a token where possession = permission; sent as `Authorization: Bearer <token>` |
+| **Introspection** | RFC 7662 | the API asks the Authorization Server "is this (opaque) token valid?", per request |
 | **NMS** | Network Management System | your domain — the platform that manages network devices |
 | **NETCONF / RESTCONF** | Network Configuration / REST Configuration | the protocols the NMS uses to configure devices |
 
@@ -100,6 +102,18 @@ OAuth2 gives you an **access token** and (usually) a **refresh token**. **OpenID
 ![The three tokens — who holds each and what it's for](img/token-types.svg)
 
 The rule of thumb: **the access token is for the API, the id_token is for the client.** A client should *read* the id_token (who is this user) and *send* the access token (to call the API) — never inspect or trust the access token's contents itself. OIDC also standardises **discovery** (`/.well-known/openid-configuration`), the **JWKS** endpoint (public keys to verify id_tokens), and **userinfo** (claims about the user). You'll hit all of these in the lab.
+
+### How the API verifies a Bearer token — the "missing arrow"
+
+A natural question from the four-roles picture: the client sends the access token to the API as a **`Bearer`** token, yet there's no arrow from the API back to the Authorization Server — so **how does the API know the token is real** without asking? First, the key point: the client did **not** create that token — it only **relays** the access token the Authorization Server signed, and it *couldn't* forge it. So the API only has to check the issuer's work, and there are three ways that happens:
+
+![Three ways an API verifies a Bearer token — offline JWT signature, online introspection, or same-organization internal lookup](img/token-verification.svg)
+
+1. **Self-contained (JWT) — verified offline.** The token carries its claims **and** a signature. The API fetches the Authorization Server's **public keys** from `JWKS` **once** (then caches them), and after that verifies every token's signature locally — checking `exp`, `aud`, `iss` too. **No per-request call.** It's Week 5's public-key trust applied to Week 6's JWT, and it's what the lab's `/userinfo` does (RS256 via `/jwks`).
+2. **Opaque token — verified online.** If the token is a random string with no readable claims, the API can't check it alone; it calls the Authorization Server's **introspection** endpoint (RFC 7662) per request (often cached briefly) to ask "valid? what scopes?". *That* is a real per-request arrow.
+3. **Same organization — no boundary at all.** Very often the Authorization Server and the Resource Server are **the same company** — your `Myself → Claude → GitHub` case. GitHub both issues the token (`gho_…`) and serves your repos, so it verifies with an **internal token-store lookup** that never leaves GitHub. There's no arrow because there's no network boundary.
+
+So the "missing arrow" is correct: the API trusts a token by its **signature** (offline) or a **shared store** (same org), and only *sometimes* by an explicit **introspection** call — never by trusting the client, who merely carried it.
 
 ## MFA — the second factor
 
