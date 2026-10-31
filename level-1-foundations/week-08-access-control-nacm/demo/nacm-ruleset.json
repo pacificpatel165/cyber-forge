@@ -1,0 +1,48 @@
+{
+  "_comment": "A lab NACM config modelled on ietf-netconf-acm (RFC 8341). Edit it and re-run nacm_eval.py to watch decisions change.",
+
+  "enable-nacm": true,
+  "read-default": "permit",
+  "write-default": "deny",
+  "exec-default": "deny",
+
+  "groups": {
+    "admin":    ["neha"],
+    "operator": ["alice"],
+    "monitor":  ["bob"],
+    "auditor":  ["carol"]
+  },
+
+  "rule-list": [
+    {
+      "name": "protect-nacm",
+      "groups": ["operator", "monitor", "auditor"],
+      "rules": [
+        { "name": "deny-nacm", "module-name": "ietf-netconf-acm", "access-operations": "*", "action": "deny", "path": "/nacm" }
+      ]
+    },
+    {
+      "name": "admin-rules",
+      "groups": ["admin"],
+      "rules": [
+        { "name": "admin-all", "module-name": "*", "access-operations": "*", "action": "permit" }
+      ]
+    },
+    {
+      "name": "operator-rules",
+      "groups": ["operator"],
+      "rules": [
+        { "name": "op-exec-mgmt",   "module-name": "*", "access-operations": "exec", "action": "permit", "rpc-name": "edit-config" },
+        { "name": "op-exec-reboot", "module-name": "*", "access-operations": "exec", "action": "permit", "rpc-name": "reboot" },
+        { "name": "op-write-devices","module-name": "*", "access-operations": "create update delete", "action": "permit", "path": "/devices" }
+      ]
+    },
+    {
+      "name": "auditor-rules",
+      "groups": ["auditor"],
+      "rules": [
+        { "name": "aud-exec-get", "module-name": "*", "access-operations": "exec", "action": "permit", "rpc-name": "get-config" }
+      ]
+    }
+  ]
+}

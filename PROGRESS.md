@@ -10,7 +10,8 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | 1 | 04 | Cryptography that matters | Done | Yes | 2026-10-23 |
 | 1 | 05 | PKI, certificates and TLS | Done | Yes | 2026-10-28 |
 | 1 | 06 | Passwords, hashing and JWTs | Done | Yes | 2026-10-28 |
-| 1 | 07 | OAuth2, OIDC, MFA and sessions | In progress | — | — |
+| 1 | 07 | OAuth2, OIDC, MFA and sessions | Done | Yes | 2026-10-31 |
+| 1 | 08 | Access control — RBAC, ABAC & NETCONF NACM | In progress | Yes | 2026-10-31 |
 
 _Status values: Not started / In progress / Done. Add rows as you go._
 

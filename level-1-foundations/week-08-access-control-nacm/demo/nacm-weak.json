@@ -1,0 +1,25 @@
+{
+  "_comment": "A DELIBERATELY WEAK NACM config for the Part D audit. Find what's wrong, then compare with nacm-ruleset.json.",
+
+  "enable-nacm": true,
+  "read-default": "permit",
+  "write-default": "permit",
+  "exec-default": "permit",
+
+  "groups": {
+    "admin":    ["neha"],
+    "operator": ["alice"],
+    "monitor":  ["bob"],
+    "auditor":  ["carol"]
+  },
+
+  "rule-list": [
+    {
+      "name": "admin-rules",
+      "groups": ["admin"],
+      "rules": [
+        { "name": "admin-all", "module-name": "*", "access-operations": "*", "action": "permit" }
+      ]
+    }
+  ]
+}
