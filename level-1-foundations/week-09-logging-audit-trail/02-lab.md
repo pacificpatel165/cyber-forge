@@ -76,13 +76,25 @@ bob
 
 ### A2 · live local logging — make your own log line
 
+**Where it runs: in the container.** (On a real host, skip starting `rsyslogd` — see the note below.)
+
 ```bash
-rsyslogd                                   # start the local syslog daemon (no systemd needed)
+rsyslogd 2>/dev/null                          # start the local syslog daemon (container only)
 logger -p auth.info "cyberforge: alice logged in from 10.0.0.5"
-tail -n1 /var/log/syslog                    # your line, now in the system log
+tail -n1 /var/log/auth.log                     # auth.* events land HERE, not in /var/log/syslog
 ```
 
-**What you should see:** your message appears in `/var/log/syslog` with a timestamp, host, and `logger:` tag. **Why:** `logger` is how scripts and services emit syslog events; `rsyslogd` received it over `/dev/log` and wrote it to disk — the stage-2 "local collect" from the pipeline diagram. *(If the line doesn't appear, an earlier `rsyslogd` left a stale socket — `pkill rsyslogd; rm -f /dev/log; rsyslogd` and retry. A fresh `--rm` box never hits this.)*
+**What you should see:** your line in **`/var/log/auth.log`**:
+
+```
+Nov  1 14:58:47 <host> root: cyberforge: alice logged in from 10.0.0.5
+```
+
+**Why auth.log and not syslog — the key lesson:** you tagged the message **`auth.info`** — the **auth facility** (see the deep-dive on facility + severity). Debian/Ubuntu's default rsyslog config (`/etc/rsyslog.d/50-default.conf`) routes `auth,authpriv.*` to **`/var/log/auth.log`** and *excludes* them from `/var/log/syslog` (the `auth,authpriv.none` in its syslog rule). So a plain `logger "hi"` (facility `user`) would land in `/var/log/syslog`, but an **auth** event goes to **auth.log** — the very file Part A's sample came from. Try both and watch where each lands. `rsyslogd` received your message over `/dev/log` and routed it by facility — the stage-2 "local collect" from the pipeline diagram.
+
+> **Heads-up — two things you'll see (both expected):**
+> - In the container, `rsyslogd` prints `imklog: cannot open kernel log (/proc/kmsg): Operation not permitted` — the kernel-log *reader* module can't run in an unprivileged container. **Harmless:** rsyslog still receives and routes your `logger` messages (that's why the `2>/dev/null` above just hides the noise).
+> - **On a real Ubuntu host, do NOT run `rsyslogd`** — it's already running as a systemd service, so a second copy errors with `pidfile '/run/rsyslogd.pid' ... already exist`. Just run the `logger` line and `tail /var/log/auth.log`. Confirm the service is up with `systemctl status rsyslog` (there is no `sudo` in the lab container, but you'll use it on the host).
 
 ### A3 · the structured journal — `journald` (read the sample)
 

@@ -93,8 +93,8 @@ grep -c 'res=failed' samples/auditd.log
 ## 3. Live local logging + forwarding
 
 ```bash
-rsyslogd                                     # start local syslog (no systemd)
-logger -p auth.info "test line"; tail -n1 /var/log/syslog
+rsyslogd 2>/dev/null                         # start local syslog (CONTAINER only; a real host already runs it)
+logger -p auth.info "test line"; tail -n1 /var/log/auth.log   # auth.* -> auth.log  (plain logger "x" -> /var/log/syslog)
 python3 ~/demo/syslog_collector.py &         # collector on 127.0.0.1:5514
 logger -n 127.0.0.1 -P 5514 -d --rfc5424 "user=alice action=login outcome=success"
 cat ~/collected.log                          # the forwarded line, on the "collector"
@@ -127,7 +127,9 @@ sudo useradd auditest; sudo ausearch -k identity -i | tail -20; sudo aureport -a
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `logger` line not in /var/log/syslog | stale `/dev/log` from a dead rsyslogd | `pkill rsyslogd; rm -f /dev/log; rsyslogd` (a fresh --rm box is fine) |
+| `logger -p auth.info` line not in /var/log/syslog | auth events route to **/var/log/auth.log**, not syslog | `tail /var/log/auth.log` (or use plain `logger "x"` -> syslog) |
+| `rsyslogd: pidfile ... already exist` on a real host | rsyslog already runs as a service | don't start it; just `logger` + `tail`; check `systemctl status rsyslog` |
+| `imklog: cannot open /proc/kmsg` in a container | kernel-log reader can't run unprivileged | harmless — user messages still log; run `rsyslogd 2>/dev/null` |
 | collector prints nothing | not started, or wrong port | `python3 syslog_collector.py &`; send to `-P 5514` |
 | `journalctl` empty in the container | no systemd/journald in a plain container | that's expected — journald is Part E (real host) |
 | `auditctl: audit support not in kernel` | WSL2 kernel lacks audit | use your Week-1 Ubuntu **VM**, not WSL, for auditd |
