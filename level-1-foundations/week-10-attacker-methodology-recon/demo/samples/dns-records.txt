@@ -1,0 +1,9 @@
+; sample DNS records for netmind.example  (as `dig ANY netmind.example +noall +answer` might return)
+netmind.example.               3600  IN  A      203.0.113.10
+www.netmind.example.           3600  IN  A      203.0.113.10
+vpn.netmind.example.           3600  IN  A      203.0.113.20
+netmind.example.               3600  IN  MX     10 netmind-example.mail.protection.outlook.com.
+netmind.example.               3600  IN  TXT    "v=spf1 include:spf.protection.outlook.com -all"
+netmind.example.               3600  IN  TXT    "google-site-verification=abc123def456"
+_dmarc.netmind.example.        3600  IN  TXT    "v=DMARC1; p=none; rua=mailto:dmarc@netmind.example"
+autodiscover.netmind.example.  3600  IN  CNAME  autodiscover.outlook.com.

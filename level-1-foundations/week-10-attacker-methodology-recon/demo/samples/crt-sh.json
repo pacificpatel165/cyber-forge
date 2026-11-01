@@ -1,0 +1,11 @@
+[
+  {"issuer_name": "Amazon RSA 2048 M01", "name_value": "netmind.example"},
+  {"issuer_name": "Amazon RSA 2048 M01", "name_value": "www.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "vpn.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "mail.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "dev.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "staging.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "jenkins.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "grafana.netmind.example"},
+  {"issuer_name": "Let's Encrypt R3",    "name_value": "*.internal.netmind.example"}
+]

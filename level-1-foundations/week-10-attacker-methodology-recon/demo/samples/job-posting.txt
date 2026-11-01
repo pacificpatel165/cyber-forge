@@ -1,0 +1,19 @@
+Senior Network Automation Engineer — NetMind Networks
+Location: Gurugram (hybrid)
+
+About the role
+Join the team building our cloud NMS platform — device-management microservices at scale.
+
+What you'll work with
+- 5+ years with NETCONF, RESTCONF and YANG data models
+- Strong Python; building FastAPI microservices
+- Elasticsearch for alert/event streaming
+- Docker and Kubernetes (on-prem k8s cluster)
+- CI/CD with Jenkins and GitLab
+- Ubuntu 22.04 server fleet; Ansible for config management
+- PostgreSQL 14 for inventory
+- Nice to have: OpenWRT / TR-069, Grafana dashboards
+
+How we work
+Modern stack, on-call via PagerDuty. Send your GitHub profile and a short note to
+careers@netmind.example. Our VPN gives remote access to the lab (ask IT for the client).
