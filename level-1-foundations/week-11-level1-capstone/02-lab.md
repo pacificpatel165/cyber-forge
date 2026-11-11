@@ -36,11 +36,13 @@ Each step maps to one domain in `harden_audit.sh`, so you can watch your score c
 ## Step 0 — back up and baseline audit
 
 ```bash
-# 1. BACK UP the WSL distro first (run in PowerShell/CMD on Windows). This is your undo.
-#    wsl -l -v                         # find the exact distro name (e.g. Ubuntu-22.04)
+# 1. BACK UP the WSL distro first (run in PowerShell on Windows). This is your undo.
+#    wsl -l -v                                  # confirm the exact distro NAME — yours is likely just 'Ubuntu'
+#    mkdir C:\WSL-Backups                        # make the target folder FIRST — wsl --export won't create it
 #    wsl --shutdown
-#    wsl --export Ubuntu-22.04 D:\backups\wk11-before.tar
-#    # roll back later with:  wsl --import <Name> <InstallDir> D:\backups\wk11-before.tar
+#    wsl --export Ubuntu C:\WSL-Backups\wk11-before.tar      # <- use YOUR exact name from wsl -l -v (case-sensitive)
+#    # roll back later (imports a NEW distro, non-destructive):
+#    #   wsl --import Ubuntu-Restore C:\WSL-Backups\Ubuntu-Restore C:\WSL-Backups\wk11-before.tar
 
 # 2. run the BEFORE audit — locally, right where the repo already is (no scp/ssh needed):
 cd ~/MyWorkSpace/AI_Projects/Cyber-Forge/level-1-foundations/week-11-level1-capstone

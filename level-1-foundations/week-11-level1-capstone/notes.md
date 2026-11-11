@@ -83,8 +83,9 @@ sudo bash demo/harden_audit.sh | tee audit-after.txt     # AFTER — score shoul
 ## 3. Safety (undo + don't lock yourself out)
 
 ```bash
-# BACK UP first (PowerShell on Windows):  wsl --shutdown ; wsl --export Ubuntu-22.04 D:\backups\wk11-before.tar
-#   roll back:  wsl --import <Name> <Dir> D:\backups\wk11-before.tar   (separate VirtualBox VM? take a hypervisor Snapshot)
+# BACK UP first (PowerShell on Windows) — make the folder FIRST, export won't create it:
+#   wsl -l -v ; mkdir C:\WSL-Backups ; wsl --shutdown ; wsl --export Ubuntu C:\WSL-Backups\wk11-before.tar   # 'Ubuntu' = your exact NAME from wsl -l -v (case-sensitive)
+#   roll back:  wsl --import Ubuntu-Restore C:\WSL-Backups\Ubuntu-Restore C:\WSL-Backups\wk11-before.tar   (separate VirtualBox VM? take a hypervisor Snapshot)
 # Lock-out warnings below are REMOTE-SSH ONLY — on WSL you use the local terminal, so you can't cut yourself off:
 # Firewall: ALWAYS 'ufw allow 22/tcp' BEFORE 'ufw enable'.
 # SSH: test key login (ssh -i key you@host, no password) BEFORE 'PasswordAuthentication no'.
