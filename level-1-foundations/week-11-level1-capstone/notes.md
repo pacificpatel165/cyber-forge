@@ -57,9 +57,12 @@
 ## 1. Audit (read-only — run before & after)
 
 ```bash
-sudo bash harden_audit.sh | tee audit-before.txt    # BEFORE hardening
+cd ~/MyWorkSpace/AI_Projects/Cyber-Forge/level-1-foundations/week-11-level1-capstone
+sudo bash demo/harden_audit.sh | tee audit-before.txt    # BEFORE (run locally on WSL — no scp/ssh)
 # ... apply the runbook ...
-sudo bash harden_audit.sh | tee audit-after.txt     # AFTER — score should jump
+sudo bash demo/harden_audit.sh | tee audit-after.txt     # AFTER — score should jump
+# WSL2: auditd domain prints SKIP (no kernel audit) and is left OUT of the score.
+# Force-skip on any host:  SKIP_AUDITD=1 sudo bash demo/harden_audit.sh
 ```
 
 ## 2. The ten domains — fix + verify (cheat-sheet)
@@ -70,19 +73,21 @@ sudo bash harden_audit.sh | tee audit-after.txt     # AFTER — score should jum
 # 3 firewall   : sudo ufw default deny incoming; sudo ufw allow 22/tcp; sudo ufw enable   (<- allow SSH FIRST)
 # 4 patching   : sudo apt install unattended-upgrades
 # 5 surface    : sudo ss -tlnp ; bind to 127.0.0.1 / disable unneeded services
-# 6 audit      : sudo apt install auditd; watches in /etc/audit/rules.d/*.rules + '-e 2'
+# 6 audit      : N/A on WSL (auditor SKIPs it). Real VM: sudo apt install auditd; watches in /etc/audit/rules.d/*.rules + '-e 2'
 # 7 kernel     : /etc/sysctl.d/99-hardening.conf (rp_filter=1, randomize_va_space=2, ip_forward=0); sysctl --system
 # 8 filesystem : sudo find /etc -xdev -type f -perm -0002 ; review SUID: find / -perm -4000
 # 9 sudo       : sudo grep -rn NOPASSWD /etc/sudoers* ; remove via visudo
 # 10 time      : sudo timedatectl set-timezone UTC; enable systemd-timesyncd
 ```
 
-## 3. Safety (so you don't lock yourself out)
+## 3. Safety (undo + don't lock yourself out)
 
 ```bash
-# SNAPSHOT the VM first (hypervisor). Keep a LOCAL console open.
+# BACK UP first (PowerShell on Windows):  wsl --shutdown ; wsl --export Ubuntu-22.04 D:\backups\wk11-before.tar
+#   roll back:  wsl --import <Name> <Dir> D:\backups\wk11-before.tar   (separate VirtualBox VM? take a hypervisor Snapshot)
+# Lock-out warnings below are REMOTE-SSH ONLY — on WSL you use the local terminal, so you can't cut yourself off:
 # Firewall: ALWAYS 'ufw allow 22/tcp' BEFORE 'ufw enable'.
-# SSH: test key login (ssh -i key you@vm, no password) BEFORE 'PasswordAuthentication no'.
+# SSH: test key login (ssh -i key you@host, no password) BEFORE 'PasswordAuthentication no'.
 ```
 
 ## 4. Validate the attacker's way (from a box you own)
@@ -106,10 +111,12 @@ linux-hardening-lab/
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| locked out after `ufw enable` | didn't allow SSH first | local console: `sudo ufw allow 22/tcp` |
-| locked out after SSH hardening | key not working before disabling passwords | local console: re-enable password auth, fix key, retry |
-| audit score low in the container | no systemd/auditd/ufw in a container | run on the real VM — the container is preview-only |
-| audit rules gone after reboot | set at runtime only | put them in `/etc/audit/rules.d/*.rules`; `-e 2` for immutable |
+| locked out after `ufw enable` (remote SSH) | didn't allow SSH first | local console/WSL terminal: `sudo ufw allow 22/tcp` — can't happen on WSL |
+| locked out after SSH hardening (remote SSH) | key not working before disabling passwords | local console/WSL terminal: re-enable password auth, fix key, retry |
+| auditd domain shows **SKIP** on WSL | WSL2 kernel has no CONFIG_AUDIT | expected — it's excluded from the score; run it on a Multipass/VirtualBox VM if you want it live (Appendix) |
+| audit score lower than expected | FAILs still open, or run in the disposable container | harden the 9 WSL domains; the `start-lab.sh` container is preview-only — use your WSL distro |
+| audit rules gone after reboot (on a VM) | set at runtime only | put them in `/etc/audit/rules.d/*.rules`; `-e 2` for immutable |
+| time domain WARN on WSL | WSL syncs its clock from Windows, timesyncd may not run | expected on WSL — set UTC tz and document it; not a real miss |
 | `ss`/`ufw` "command not found" | package missing | `sudo apt install iproute2 ufw` |
 
 ## 7. Tie-in + where this goes
