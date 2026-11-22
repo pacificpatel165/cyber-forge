@@ -15,10 +15,13 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | 1 | 09 | Logging and the audit trail | In progress | Yes | 2026-11-01 |
 | 1 | 10 | Attacker methodology & recon | In progress | Yes | 2026-11-01 |
 | 1 | 11 | Level 1 capstone — harden one host end to end | In progress | Yes | 2026-11-01 |
+| 2 | 12 | Network scanning & enumeration (Nmap + NSE) | In progress | Yes | 2026-11-22 |
 
 _Status values: Not started / In progress / Done. Add rows as you go._
 
 > **Plan change (28 Oct 2026):** Week 6 (Authentication & identity) was split for depth. **Week 6 = passwords, hashing & cracking + JWT forge-tests** (container-only). **Week 7 = OAuth2/OIDC + MFA + sessions.** This shifts the original Week 7 (Access control / RBAC-ABAC-NACM) to **Week 8**, and every later week by one.
+
+> **Level 2 started (22 Nov 2026).** Core practitioner, repo **Weeks 12–25** (the plan's Weeks 11–24, carrying the +1 shift above), ending with the **Security+** exam window. Level 2 moves off the single WSL box to a **VirtualBox Kali + multi-VM host-only lab** (`192.168.56.0/24`) — build it once from **`level-2-core-practitioner/LEVEL-2-LAB-SETUP.md`**; every Level 2 week attacks those VMs. Portfolio repo for this level: **`secure-fastapi-lab`** (built across the web/API weeks 18–22). Week 11's Level 1 repo (`linux-hardening-lab`) still to be pushed.
 
 ## Revisit later
 Topics closed for now but worth a second pass once more terminology has built up.

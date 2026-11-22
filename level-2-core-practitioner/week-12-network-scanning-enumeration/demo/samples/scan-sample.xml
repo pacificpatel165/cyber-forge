@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.94SVN scan initiated Sun Nov 22 13:15:47 2026 as: nmap -sV -p 22,80,8000 -oA scan_localhost 127.0.0.1 -->
+<nmaprun scanner="nmap" args="nmap -sV -p 22,80,8000 -oA scan_localhost 127.0.0.1" start="1795353347" startstr="Sun Nov 22 13:15:47 2026" version="7.94SVN" xmloutputversion="1.05">
+<scaninfo type="syn" protocol="tcp" numservices="3" services="22,80,8000"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1795353347" endtime="1795353353"><status state="up" reason="localhost-response" reason_ttl="0"/>
+<address addr="127.0.0.1" addrtype="ipv4"/>
+<hostnames>
+<hostname name="localhost" type="PTR"/>
+</hostnames>
+<ports><port protocol="tcp" portid="22"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="ssh" product="OpenSSH" version="9.6p1 Ubuntu 3ubuntu13.20" extrainfo="Ubuntu Linux; protocol 2.0" ostype="Linux" method="probed" conf="10"><cpe>cpe:/a:openbsd:openssh:9.6p1</cpe><cpe>cpe:/o:linux:linux_kernel</cpe></service></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="http" product="nginx" version="1.24.0" extrainfo="Ubuntu" ostype="Linux" method="probed" conf="10"><cpe>cpe:/a:igor_sysoev:nginx:1.24.0</cpe><cpe>cpe:/o:linux:linux_kernel</cpe></service></port>
+<port protocol="tcp" portid="8000"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="http" product="SimpleHTTPServer" version="0.6" extrainfo="Python 3.13.17" method="probed" conf="10"><cpe>cpe:/a:python:simplehttpserver:0.6</cpe></service></port>
+</ports>
+<times srtt="51" rttvar="2837" to="100000"/>
+</host>
+<runstats><finished time="1795353353" timestr="Sun Nov 22 13:15:53 2026" summary="Nmap done at Sun Nov 22 13:15:53 2026; 1 IP address (1 host up) scanned in 6.26 seconds" elapsed="6.26" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>
