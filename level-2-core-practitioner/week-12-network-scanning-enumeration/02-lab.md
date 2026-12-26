@@ -4,6 +4,10 @@
 
 You run everything **from Kali** (`192.168.56.10`), the attacker bench. Targets are **Metasploitable 2** (`192.168.56.20`) and your **Ubuntu target** (`192.168.56.30`) from `LEVEL-2-LAB-SETUP.md`. If your VMs aren't built yet, Part A gives you a 2-minute disposable target so you can start now.
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview** (scan simulator, defence switches, missions, questions). GitHub and the "HTML Preview" extension show it empty, because they block scripts. Every command with its flags and real output: [`06-commands.md`](06-commands.md).
+>
+> The outputs on this page were recorded on a local practice target (`127.0.0.1`), so your addresses, versions and open ports will differ. Port 8000 is open on `.30` only while you run a test web server there.
+
 Each command block carries a **banner** showing where it runs and what it hits:
 
 ```
@@ -108,7 +112,7 @@ sudo nmap -sS 192.168.56.30
 
 The Ubuntu target shows a **handful** — `22/ssh`, `80/http`. **That difference is attack surface made visible:** the 2010 box is a city of unlocked doors; the modern, minimal host is a locked building with two. Everything in Level 1's hardening was about turning the first into the second.
 
-> `-sS` vs `-sT`: with root, `-sS` (half-open) is the quiet default. Without root (`nmap` as a normal user), Nmap uses `-sT` (full connect) — same ports found, just louder. You used `-sT` in Week 10 because you weren't root.
+> `-sS` vs `-sT`: with root, `-sS` (half-open) is the quiet default. Without root (`nmap` as a normal user), Nmap uses `-sT` (full connect) — same ports found, one more packet per open port. You used `-sT` in Week 10 because you weren't root.
 
 ### B3 · Service & version detection — what *exactly* is behind each port?
 
@@ -201,7 +205,7 @@ Scan once, save in all formats, parse with Python — this is the Level 2 habit 
 ▶ Kali 192.168.56.10  →  Ubuntu .30
 nmap -sV -oA scan_ubuntu 192.168.56.30      # -oA writes .nmap (human), .gnmap (grep), .xml (code)
 ls scan_ubuntu.*                            # scan_ubuntu.nmap  scan_ubuntu.gnmap  scan_ubuntu.xml
-python3 /lab/demo/parse_nmap.py scan_ubuntu.xml --csv inventory.csv
+python3 demo/parse_nmap.py scan_ubuntu.xml --csv inventory.csv
 ```
 
 **Verified parser output** (run against the saved XML):
@@ -241,7 +245,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 &
 
 ```
 ▶ Kali 192.168.56.10  →  Ubuntu .30
-nmap -p 8000 192.168.56.30          # now: 8000/tcp  closed  (or filtered) — it vanished from the scan
+nmap -p 8000 192.168.56.30          # now: 8000/tcp  closed
 ```
 
 **Before:** 3 open ports. **After:** 2. You removed a door by binding it to loopback — the cheapest hardening there is, and you *proved* it with a re-scan.
@@ -252,10 +256,15 @@ A SYN scan hammers many ports in seconds — a pattern you can detect. On the ta
 
 ```
 ▶ on the TARGET
-sudo grep -iE 'nmap|scan' /var/log/syslog 2>/dev/null | tail
-# a connect-scan against sshd leaves auth noise too:
-sudo grep -iE 'Did not receive identification|Connection closed by' /var/log/auth.log | tail
+# start this first, then scan from Kali within 10 seconds (check your card's name with: ip a)
+sudo timeout 10 tcpdump -lnni enp0s8 'tcp[tcpflags] == tcp-syn' | cut -d' ' -f3 | cut -d. -f1-4 | grep . | sort | uniq -c
+# -> 1001 192.168.56.10      about 1,000 new connections from one address = a scan
+
+# the service log sees far less. Only -sV left a line when we tested:
+sudo grep 'Connection closed by' /var/log/auth.log | tail
 ```
+
+> **Tested:** with OpenSSH 9.6 at the default log level, `-sS` and a plain `-sT` of port 22 wrote **nothing** to the SSH log; `-sV` wrote one line. So watch the network, not only the service log.
 
 A burst of connections across many ports from one source IP in a short window **is** the signature — the same shape you'll write as a real detection rule in Level 3's SIEM. Scanning is loud; that loudness is a gift to the defender.
 
