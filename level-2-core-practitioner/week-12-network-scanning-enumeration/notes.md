@@ -95,15 +95,20 @@ grep -v '^#' scan_meta.gnmap                   # quick one-line-per-host view
 sudo ss -tlnp                                  # on the TARGET: what's listening, on which address?
 python3 -m http.server 8000 --bind 127.0.0.1 & # bind to loopback -> vanishes from a remote scan
 nmap -p 8000 192.168.56.30                      # prove it: now closed/filtered
-# spot a scan in logs:
-sudo grep -iE 'Did not receive identification|Connection closed by' /var/log/auth.log | tail
+# spot a scan on the wire (start it, then scan from Kali):
+sudo timeout 10 tcpdump -lnni enp0s8 'tcp[tcpflags] == tcp-syn' | cut -d' ' -f3 | cut -d. -f1-4 | grep . | sort | uniq -c
+# what changed between two saved scans:
+ndiff before.xml after.xml
 ```
 
 ## 6. Gotchas
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `nmap -sS` → "requires root" / runs as `-sT` | SYN scan needs raw sockets | `sudo nmap -sS ...` (or accept the noisier `-sT`) |
+| `nmap -sS` → "requires root privileges. QUITTING!" | SYN scan needs raw sockets; Nmap stops, it does not switch to `-sT` by itself | `sudo nmap -sS ...`, or run plain `nmap` / `-sT` |
+| tiny lab, but the scan hangs ~13 s | waiting for a DNS server that never answers | add `-n` (14.37 s → 1.37 s in our test) |
+| scan leaves no line in `auth.log` | sshd logs neither `-sS` nor a plain `-sT` at the default level | count SYN packets with `tcpdump` instead (section 5) |
+| UDP port shows `open\|filtered` | silence: UDP cannot tell the two apart | add `-sV`, or a script, to make the service answer |
 | scan finds nothing on `.20`/`.30` | wrong host-only IP, or VM powered off | check IPs with `ip a`/`ifconfig`; `nmap -sn 192.168.56.0/24` to confirm they're up |
 | `-O` gives several guesses | OS detection is statistical | treat the top % as a lead, not a fact; a firewall/NAT distorts it |
 | nginx won't start in container: `Address family not supported` | container has no IPv6, config has `listen [::]:80` | `sed -i '/listen \[::\]/d' /etc/nginx/sites-enabled/default` (baked into setup.sh) |

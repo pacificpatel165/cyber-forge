@@ -2,6 +2,8 @@
 
 > Time: ~45 min. Read once, skim the summary, then open `02-lab.md` and scan your lab.
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview** (scan simulator, defence switches, missions, questions). GitHub and the "HTML Preview" extension show it empty, because they block scripts. Every command with its flags and real output: [`06-commands.md`](06-commands.md).
+
 This is the first week of **Level 2**. In Level 1 you hardened a host you already controlled. Now you learn to **map a target you don't** — which is exactly what both an attacker and a defender do first. You can't exploit, and you can't protect, a service you haven't discovered.
 
 ![Nmap's scan pipeline](img/nmap-phases.svg)
@@ -47,6 +49,10 @@ The same tool serves both sides. The red team scans to find the way in; the blue
 - **filtered** — no clear answer came back; a **firewall** is silently dropping the probe. "Filtered" is itself information: something is guarding that port.
 
 ![The three port states](img/port-states.svg)
+
+The same idea as an animation, using real packet timings:
+
+![Three knocks: an open door, a closed door and a firewall wall](img/knock-doors.gif)
 
 **Scan types — how Nmap asks the question.** TCP's normal setup is a **three-way handshake**: `SYN → SYN-ACK → ACK`.
 
