@@ -39,6 +39,10 @@ Each command block carries a **banner** showing where it runs and what it hits:
 
 ## Part A — See it: your first scan (fast win)
 
+🎬 **Watch first (replay of a real scan, slowed down):** Kali knocks on three doors. The target sees each packet. `[S]` = SYN, `[S.]` = SYN-ACK, `[R.]` = RST.
+
+![Two terminals: Nmap scans ports 22, 23 and 3306 while tcpdump on the target shows each packet](img/term-three-answers.gif)
+
 **Option 1 — real lab (preferred):** from Kali, scan the Ubuntu target.
 
 ```
@@ -115,6 +119,10 @@ The Ubuntu target shows a **handful** — `22/ssh`, `80/http`. **That difference
 > `-sS` vs `-sT`: with root, `-sS` (half-open) is the quiet default. Without root (`nmap` as a normal user), Nmap uses `-sT` (full connect) — same ports found, one more packet per open port. You used `-sT` in Week 10 because you weren't root.
 
 ### B3 · Service & version detection — what *exactly* is behind each port?
+
+🎬 **Watch first:** `-sV` finds the version, and the web server's log shows Nmap's visit.
+
+![Two terminals: an Nmap version scan, and the web server log filling with Nmap requests](img/term-versions.gif)
 
 ```
 ▶ Kali 192.168.56.10  →  Ubuntu .30
@@ -251,6 +259,10 @@ nmap -p 8000 192.168.56.30          # now: 8000/tcp  closed
 **Before:** 3 open ports. **After:** 2. You removed a door by binding it to loopback — the cheapest hardening there is, and you *proved* it with a re-scan.
 
 ### D2 · Spot the scan in the logs (early warning)
+
+🎬 **Watch first:** one scan, counted from the target's side.
+
+![Two terminals: a default Nmap scan, and the target counting 1001 SYN packets from one address](img/term-catch-scan.gif)
 
 A SYN scan hammers many ports in seconds — a pattern you can detect. On the target:
 

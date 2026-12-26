@@ -1040,7 +1040,6 @@ sudo timeout 10 tcpdump -lnni enp0s8 'tcp[tcpflags] == tcp-syn' | cut -d' ' -f3 
 <details><summary>Real output, and how to read it</summary>
 
 ```text
-      1 
    1001 192.168.56.10
 ```
 
