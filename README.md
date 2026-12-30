@@ -17,11 +17,21 @@ A hands-on cybersecurity learning path — from foundations to security architec
 Understand it → see it on the wire or in the logs → break it in the lab → fix it → detect it → write it up.
 
 ## The five levels
-1. **Foundations** (wk 1–10) — lab, Linux security, crypto, identity, attacker methodology
-2. **Core practitioner** (wk 11–24) — network & web/API attacks and defences → **Security+**
-3. **Offence & defence in depth** (wk 25–40) — privesc, Active Directory, SIEM, incident response
-4. **Cloud-native & cloud** (wk 41–62) — containers, Kubernetes, AWS → **CKA → CKS**
-5. **Architect** (wk 63–78) — threat modelling, zero trust, AI/LLM security, capstone → **CISSP**
+| Level | Weeks in this repo | Focus | Checkpoint | Content |
+|---|---|---|---|---|
+| 1 Foundations | 1–11 | lab, Linux security, crypto, identity, attacker methodology | hardening repo | built |
+| 2 Core practitioner | 12–25 | network and web/API attacks and defences | Security+ | built |
+| 3 Offence and defence in depth | 26–41 | privilege escalation, Active Directory, SIEM, incident response | | not built yet |
+| 4 Cloud-native and cloud | 42–63 | containers, Kubernetes, AWS | CKA, CKS | not built yet |
+| 5 Architect | 64–79 | threat modelling, zero trust, AI security, capstone | CISSP | not built yet |
+
+Week 6 of the original plan was split in two, so repo week numbers are one higher than the plan's from Week 7 on.
+
+**Start here:** [all lessons](docs/lessons.md) · [progress](PROGRESS.md)
+
+**Check the repo:** `python3 tools/check_repo.py` (also runs on GitHub after each push).
+
+**Portfolio:** [secure-fastapi-lab](https://github.com/pacificpatel165/secure-fastapi-lab) (public) · linux-hardening-lab (in progress)
 
 ## Environment
 Ubuntu (WSL2) + Docker as the base; Kali for tooling; VirtualBox for the Windows/AD lab; a local Kubernetes cluster and an AWS free-tier account later. See `docs/how-to-use.md`.

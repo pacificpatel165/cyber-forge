@@ -1,0 +1,28 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  repo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check_repo.py
+  web-labs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run the lab proof tests, each week in its own environment
+        run: |
+          for d in level-2-core-practitioner/week-*/demo; do
+            [ -f "$d/test_app.py" ] || continue
+            echo "== $d"
+            python -m venv "/tmp/v-$(basename "$(dirname "$d")")"
+            . "/tmp/v-$(basename "$(dirname "$d")")/bin/activate"
+            pip install -q -r "$d/requirements.txt"
+            (cd "$d" && python -B test_app.py)
+            deactivate
+          done

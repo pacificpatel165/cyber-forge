@@ -34,7 +34,7 @@ _Status values: Not started / In progress / Done. Add rows as you go._
 
 > **Plan change (28 Oct 2026):** Week 6 (Authentication & identity) was split for depth. **Week 6 = passwords, hashing & cracking + JWT forge-tests** (container-only). **Week 7 = OAuth2/OIDC + MFA + sessions.** This shifts the original Week 7 (Access control / RBAC-ABAC-NACM) to **Week 8**, and every later week by one.
 
-> **Level 2 started (22 Nov 2026).** Core practitioner, repo **Weeks 12–25** (the plan's Weeks 11–24, carrying the +1 shift above), ending with the **Security+** exam window. Level 2 moves off the single WSL box to a **VirtualBox Kali + multi-VM host-only lab** (`192.168.56.0/24`) — build it once from **`level-2-core-practitioner/LEVEL-2-LAB-SETUP.md`**; every Level 2 week attacks those VMs. Portfolio repo for this level: **`secure-fastapi-lab`** (built across the web/API weeks 18–22). Week 11's Level 1 repo (`linux-hardening-lab`) still to be pushed.
+> **Level 2 started (22 Nov 2026).** Core practitioner, repo **Weeks 12–25** (the plan's Weeks 11–24, carrying the +1 shift above), ending with the **Security+** exam window. Level 2 moves off the single WSL box to a **VirtualBox Kali + multi-VM host-only lab** (`192.168.56.0/24`) — build it once from **`level-2-core-practitioner/LEVEL-2-LAB-SETUP.md`**; every Level 2 week attacks those VMs. Portfolio repo for this level: **`secure-fastapi-lab`** (built across the web/API weeks 18–22). See **Portfolio repos** below for both repositories.
 
 ## Revisit later
 Topics closed for now but worth a second pass once more terminology has built up.
@@ -44,6 +44,18 @@ Topics closed for now but worth a second pass once more terminology has built up
 | Week 02 | Lab Part C (attack tree + MITRE ATT&CK mapping) and Part D — understood, not done hands-on | Ran long in a single day | Week 10 capstone (light pass) |
 | Week 02 | `04-practice.md` session | Not completed — took too long | Week 10 capstone |
 | Week 02 | `05-deep-dive.md` links | Only skimmed; too many sources for one day | Level 5, Weeks 65–66 (threat modelling at system scale) |
+
+## Next pending (content to build, decided 30 Dec 2026)
+| Order | Item | State |
+| --- | --- | --- |
+| 1 | Cyber-Range Phase 1: recon toolkit, own lab only (separate `cyber-range` repo) | Pending |
+| 2 | Level 3 starter: Windows and Active Directory lab setup guide and first weeks | Pending |
+
+## Portfolio repos
+| Repo | State |
+| --- | --- |
+| `secure-fastapi-lab` | Published |
+| `linux-hardening-lab` | Baseline ready; apply the runbook and add the "after" report |
 
 ## Certifications
 - [ ] Security+  (target ~Apr 2027)
