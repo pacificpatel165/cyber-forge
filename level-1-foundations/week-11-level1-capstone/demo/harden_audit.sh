@@ -49,6 +49,7 @@ H "3. Host firewall  (attack surface)"
 if have ufw && ufw status 2>/dev/null | grep -qi "Status: active"; then P "ufw is active"
 elif have nft && nft list ruleset 2>/dev/null | grep -q 'hook input'; then P "nftables has an input policy"
 elif have iptables && iptables -S 2>/dev/null | grep -q '^-P INPUT DROP'; then P "iptables default-drops INPUT"
+elif is_wsl; then W "no firewall inside WSL (the Windows firewall is NOT checked by this script)" "check Windows Security > Firewall & network protection, or enable ufw here too"
 else F "no active host firewall / default-deny found" "ufw default deny incoming; ufw allow <needed>; ufw enable"; fi
 
 H "4. Patching"
@@ -58,9 +59,12 @@ else W "automatic security updates not configured" "apt install unattended-upgra
 H "5. Attack surface  (Week 10)"
 if have ss; then
   n=$(ss -tlnH 2>/dev/null | wc -l)
-  pub=$(ss -tlnH 2>/dev/null | awk '{print $4}' | grep -Evc '127\.0\.0\.1|\[::1\]')
+  # Loopback = all of 127.0.0.0/8 (e.g. the DNS stub on 127.0.0.53) and ::1, with or without %interface.
+  loop='^(127\.[0-9.]+|\[::1\]|\[::ffff:127\.[0-9.]+\])(%[^:]+)?:[0-9]+$'
+  exposed=$(ss -tlnH 2>/dev/null | awk '{print $4}' | grep -Ev "$loop" | sort -u)
+  pub=$(printf '%s' "$exposed" | grep -c .)
   echo "  listening TCP sockets: $n total, $pub on non-loopback addresses"
-  ss -tlnH 2>/dev/null | awk '{print "     - "$4}' | head -12
+  [ "$pub" -gt 0 ] && printf '%s\n' "$exposed" | sed 's/^/     - /'
   if [ "$pub" -le 2 ]; then P "small public surface ($pub non-loopback listeners)"
   else W "$pub services listening off-loopback" "bind to 127.0.0.1 where possible; firewall/VPN the rest"; fi
 else W "ss not available" "apt install iproute2 to inspect listening ports"; fi
