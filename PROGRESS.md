@@ -12,9 +12,9 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | 1 | 06 | Passwords, hashing and JWTs | Done | Yes | 2026-10-28 |
 | 1 | 07 | OAuth2, OIDC, MFA and sessions | Done | Yes | 2026-10-31 |
 | 1 | 08 | Access control — RBAC, ABAC & NETCONF NACM | Done | Yes | 2026-10-31 |
-| 1 | 09 | Logging and the audit trail | Done | Yes | 2026-11-01 |
-| 1 | 10 | Attacker methodology & recon | Done | Yes | 2026-11-01 |
-| 1 | 11 | Level 1 capstone — harden one host end to end | Done | Yes | 2026-11-01 |
+| 1 | 09 | Logging and the audit trail | In progress | Yes | 2026-11-01 |
+| 1 | 10 | Attacker methodology & recon | In progress | Yes | 2026-11-01 |
+| 1 | 11 | Level 1 capstone — harden one host end to end | In progress | Yes | 2026-11-01 |
 | 2 | 12 | Network scanning & enumeration (Nmap + NSE) | In progress | Yes | 2026-11-22 |
 | 2 | 13 | Traffic analysis (Wireshark + Zeek) | In progress | Yes | 2026-11-22 |
 | 2 | 14 | Layer-2 & LAN attacks (ARP spoofing, DHCP) | In progress | Yes | 2026-11-22 |
