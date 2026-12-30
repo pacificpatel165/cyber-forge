@@ -123,3 +123,9 @@ python3 demo/flow_analyze.py conn.log              # flag scan fan-out + clearte
 - **Next week (Layer-2 & LAN attacks):** you'll *manipulate* the wire (ARP spoofing) and capture the traffic you redirected.
 - **Level 3 (SIEM):** ship Zeek logs to Elastic; the `flow_analyze.py` scan check becomes a standing detection rule.
 - **AI/ML spine:** `conn.log` rows are feature vectors — scan = fan-out anomaly, beacon = periodicity, exfil = volume; keep captures as labelled training data.
+
+
+## Findings from the visual-lesson build (30 Dec 2026)
+
+- The sample `traffic.pcap` was recorded on 127.0.0.1; `conn.log` uses 192.168.56.x and is a separate sample, so their counts differ.
+- `demo/samples/*.pcap` and `*.log` are ignored by `.gitignore`, so a fresh clone does not contain them.

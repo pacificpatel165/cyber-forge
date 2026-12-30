@@ -1,45 +1,177 @@
-# Week 15 · DNS & protocol security — Questions
+# Week 15 · Questions
 
-Answer from memory first, writing under each question. Then expand the key under each level.
+> [!TIP]
+> **Instant answers and a score:** open [`visual-lesson.html`](visual-lesson.html) in a browser or with VS Code **Live Preview**.
 
-## Basic (recall + understanding)
+🟩 Basic → 🟦 Medium → 🟪 Advanced. Choose first, then open the key under that level.
 
-1. On what three things does a classic DNS client accept a response as valid? Why does that make on-path spoofing easy?
-2. DNSSEC and DoH both "secure DNS" — what *different* goal does each achieve?
-3. Why is an SNMP `community` string of `public` a security problem, not just a default to tidy up?
+## 🟩 Basic
 
-<details><summary>Show Basic answers</summary>
+**1. DNS turns...**
 
-1. The response must arrive on the right **UDP port**, with the matching **transaction ID**, and the matching **question**. Nothing authenticates the *source*, so an on-path attacker who can already see the query (post-MITM) just copies the ID and question into a forged answer and sends it first — acceptance is guaranteed.
-2. **DNSSEC** cryptographically **signs** records, proving the answer is **authentic and unmodified** (integrity/authenticity) — it stops spoofing/poisoning but does **not** hide the query. **DoH/DoT** **encrypt** the query between client and resolver, giving **confidentiality** (and integrity) on the wire — an on-path attacker can't read or forge it, but the record itself isn't signed. One proves the answer; the other hides the conversation.
-3. SNMP v1/v2c send the community string **in cleartext**, and it's effectively a password that reads (`public`) or writes (`private`) the device's entire MIB. Anyone who **sniffs** it (Week 13) or guesses a default reads the device's config/inventory — and a sniffed write community lets them *change* it. So `public` isn't untidy; it's an exposed credential granting read access to the network's blueprint.
+- A) names into addresses
+- B) addresses into MACs
+- C) ports into users
+
+**2. Classic DNS is...**
+
+- A) encrypted
+- B) cleartext, usually UDP port 53
+- C) only on port 443
+
+**3. In SNMPv2c the password-like value is the...**
+
+- A) community string
+- B) object ID
+- C) TTL
+
+**4. Which SNMP level both authenticates and encrypts?**
+
+- A) noAuthNoPriv
+- B) authNoPriv
+- C) authPriv
+
+**5. NETCONF normally runs over...**
+
+- A) SSH, port 830
+- B) Telnet, port 23
+- C) UDP, port 161
+
+**Say it aloud**
+
+6. What is a community string?
+7. Why is DNS trusted too much?
+8. Name a safer management protocol.
+
+<details><summary>🟩 Show Basic answers</summary>
+
+| | Answer | Why | Security+ SY0-801 |
+|---|---|---|---|
+| 1 | **A** | It is the internet's phone book. | 2.4 |
+| 2 | **B** | Anyone on the path can read it. | 2.4 |
+| 3 | **A** | It travels readable. | 2.4 |
+| 4 | **C** | Auth proves identity, Priv encrypts. | 4.1 |
+| 5 | **A** | It is encrypted and authenticated by design. | 4.1 |
+
+6. A shared word that SNMP versions 1 and 2c use as a password, sent in cleartext.
+7. A matching answer is accepted without proof of who sent it.
+8. NETCONF over SSH or RESTCONF over HTTPS.
 
 </details>
 
-## Mid (apply + analyse — scenario based)
+## 🟦 Medium
 
-1. You spoof `bank.example.com → your IP` and the victim's browser still refuses to show the "bank" site with a security warning. What stopped the attack, and what does that tell you about where DNS sits in the trust chain?
-2. Your `dns_monitor.py` flags one name resolving to two different IPs in a capture. Give the benign explanation and the malicious one, and how you'd tell them apart.
-3. A team enables DoH on all employee laptops "for security." The security team objects. Give the strongest argument on each side.
+**1. A forged DNS answer wins when it matches and...**
 
-<details><summary>Show Mid answers</summary>
+- A) arrives first
+- B) is bigger
+- C) uses TCP
 
-1. **TLS certificate validation** stopped it: the attacker's server can't present a valid certificate for `bank.example.com` signed by a trusted CA, so the browser warns/blocks. It tells you DNS is a **trust anchor but not the last line** — DNS spoofing gets the victim to your *IP*, but TLS (PKI, Week 5) independently authenticates the *server*, so a correct HTTPS setup (plus HSTS/pinning) turns a DNS spoof into a visible failure rather than a silent compromise. Defence in depth: spoofing DNS isn't enough if TLS is enforced.
-2. **Benign:** many real services (CDNs, load-balanced sites) legitimately return **multiple/rotating IPs**, and caches/geo-DNS vary answers. **Malicious:** a forged answer injected alongside the real one (poisoning). **Tell them apart:** benign multi-IP answers come in the **same response** from your **expected resolver** and are usually in the same netblock/ASN; a spoof shows a **second responder** or an **extra/duplicate** answer, an IP in an unrelated range (e.g. an internal `192.168.x` for a public site), conflicting TTLs, or a race (two responses to one query). Context — resolver identity, ASN, timing — disambiguates; hence `--resolver` in the monitor.
-3. **For DoH:** it encrypts queries so on-path parties (rogue Wi-Fi, ISP, an attacker post-MITM) can't read or tamper with users' lookups — real privacy and integrity, especially off the corporate network. **Against (security team):** DoH **bypasses the enterprise's own DNS**, which is a key control and telemetry source — DNS-based malware blocking, data-exfil-over-DNS detection, and content filtering all rely on seeing/resolving internally; DoH to an external resolver blinds them and malware abuses DoH for stealthy C2. Resolution: enterprises run their **own** DoH/DoT resolver and force clients to it (encrypted *and* visible internally), rather than allowing arbitrary external DoH.
+**2. DNSSEC gives...**
+
+- A) privacy
+- B) proof the record is genuine
+- C) faster lookups
+
+**3. DNS over TLS gives...**
+
+- A) encryption to the resolver
+- B) signed records
+- C) a new name
+
+**4. 'rocommunity public 127.0.0.1' and a walk from Kali gives...**
+
+- A) full data
+- B) a timeout
+- C) an encrypted reply
+
+**5. One name resolves to two addresses in one capture. You should...**
+
+- A) call it an attack at once
+- B) check for load balancing or a CDN, then the source and timing
+- C) ignore DNS
+
+**Say it aloud**
+
+6. DNSSEC against DNS over TLS?
+7. Why did the lab's snmpwalk from Kali fail as first written?
+8. How do you spot poisoning?
+
+<details><summary>🟦 Show Medium answers</summary>
+
+| | Answer | Why | Security+ SY0-801 |
+|---|---|---|---|
+| 1 | **A** | The later real answer is ignored. | 2.4 |
+| 2 | **B** | Signatures, not encryption. | 4.1 |
+| 3 | **A** | It protects that hop. | 4.1 |
+| 4 | **B** | Only the local machine is allowed. | 4.1 |
+| 5 | **B** | Many real services have several addresses. | 4.4 |
+
+6. DNSSEC proves the record. DNS over TLS hides and protects the trip.
+7. The community line allowed only 127.0.0.1.
+8. Conflicting answers for one name, or answers from a source that is not your resolver.
 
 </details>
 
-## Advanced (design + evaluate — architect level)
+## 🟪 Advanced
 
-1. You're hardening the management plane of a network you operate (your NMS background). Lay out the target state for SNMP/NETCONF access and justify each control against a specific threat.
-2. DNSSEC has existed for two decades but adoption is partial. Give two reasons it's hard, and whether DoT/DoH make it less necessary.
-3. Design DNS-based *detection* for a SOC. What are the three highest-value things to watch in DNS telemetry, and why is DNS such rich security data?
+**1. A company deploys DNS over HTTPS in browsers. A side effect is...**
 
-<details><summary>Show Advanced answers</summary>
+- A) DNS filtering and logging can be bypassed
+- B) SNMP stops
+- C) ARP is encrypted
 
-1. **Target state:** (a) **Disable SNMPv1/2c** everywhere; where SNMP is still needed, **SNMPv3 authPriv** only — defeats cleartext-credential sniffing and MIB disclosure. (b) **Manage via NETCONF/RESTCONF over SSH/TLS**, authenticated and **NACM-gated** (least privilege per user/role, Week 8) — so even an authorised session can't exceed its scope. (c) Put all management on an **out-of-band network or a dedicated management VLAN** with **ACLs** permitting only the NMS/jump hosts — defeats reachability from user/compromised segments (the Week 14 foothold). (d) **Centralised auth** (TACACS+/RADIUS) + logging of every config change to the SIEM — accountability and detection. (e) No write-SNMP; config changes only through the audited NETCONF path. Each control maps to a threat: sniffing → encryption; over-privilege → NACM; lateral reach → segmentation; repudiation → central logging.
-2. **Hard because:** (a) **operational fragility** — signing zones, key rollover (KSK/ZSK) and chain-of-trust mistakes cause outages, so operators are cautious; (b) **incomplete chain** — it only helps if the zone is signed *and* the resolver validates, and large parts of the tree aren't signed, so the end-to-end guarantee is patchy; plus registrar/DS-record friction. **Do DoT/DoH replace it?** No — they secure the **client↔resolver** hop (confidentiality + integrity *there*), but the resolver↔authoritative path and the answer's **origin authenticity** are DNSSEC's job. A DoH resolver can still be fed a poisoned answer upstream; DNSSEC validation at the resolver is what catches that. They're complementary layers, not substitutes.
-3. **Highest-value watches:** (a) **DNS to unapproved resolvers / DoH endpoints** — policy evasion and C2; (b) **high-entropy or algorithmically-generated domain names (DGA)** and **long/odd TXT or subdomain queries** — malware C2 and **DNS tunneling/exfiltration**; (c) **beaconing** — regular-interval lookups of the same domain (C2 heartbeat), and **newly-registered / rare domains**. DNS is rich because **almost every action starts with a lookup**, it's **low-volume and structured** (cheap to log and baseline), and it's **hard for malware to avoid** — so DNS logs catch things that encrypted payloads hide. It's the single most cost-effective telemetry a SOC has, which is exactly why Level 3's detections lean on it.
+**2. Your resolver validates DNSSEC but the name is not signed. Result?**
+
+- A) It is protected
+- B) No DNSSEC protection for that name
+- C) It cannot be resolved
+
+**3. v2c cannot be removed yet. Best interim step?**
+
+- A) Longer community word only
+- B) Read-only, restricted to manager addresses, on a separate network
+- C) Open it to all so it is simple
+
+**4. A useful SNMP alert is...**
+
+- A) requests from an address that is not a known manager
+- B) any packet at all
+- C) every successful poll
+
+**5. Which evidence shows a resolver was poisoned?**
+
+- A) Its cache holds an address the authoritative server does not give
+- B) A slow ping
+- C) A full disk
+
+**Say it aloud**
+
+6. Plan the move from SNMPv2c to secure management.
+7. Where do out-of-band networks help?
+8. What did your NETCONF work give you here?
+
+<details><summary>🟪 Show Advanced answers</summary>
+
+| | Answer | Why | Security+ SY0-801 |
+|---|---|---|---|
+| 1 | **A** | Lookups hide inside normal web traffic. | 4.4 |
+| 2 | **B** | Signing must be done by the domain owner. | 4.1 |
+| 3 | **B** | Limit who can reach it and what it can do. | 4.1 |
+| 4 | **A** | Managers are a short, known list. | 4.4 |
+| 5 | **A** | Compare with the source of truth. | 4.8 |
+
+6. List the pollers, add v3 users beside v2c, move each poller, restrict then remove v2c, alert on leftovers.
+7. Even a weak protocol is unreachable from user segments.
+8. Models, sessions and access control: the parts that make management secure by design.
 
 </details>
+
+## 🎯 Security+ (SY0-801) map
+
+| Objective | Topic |
+|---|---|
+| 2.4 | Vulnerabilities and attack surfaces |
+| 4.1 | Hardening and mitigating controls |
+| 4.4 | Alerting and monitoring |
+| 4.8 | Data sources for investigation |

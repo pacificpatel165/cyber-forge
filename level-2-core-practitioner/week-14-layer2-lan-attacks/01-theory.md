@@ -1,5 +1,23 @@
 # Week 14 · Layer-2 & LAN attacks — Theory
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
+
+**🎬 1. ARP spoofing, step by step**
+
+![ARP spoofing, step by step](img/scene-1.gif)
+
+**🎬 2. Why the old spoofing pair missed the login**
+
+![Why the old spoofing pair missed the login](img/scene-2.gif)
+
+**🎬 3. A static entry blocks the lie**
+
+![A static entry blocks the lie](img/scene-3.gif)
+
+**🎬 4. DHCP pool starvation (illustration)**
+
+![DHCP pool starvation (illustration)](img/scene-4.gif)
+
 > Time: ~45 min. Read once, skim the summary, then open `02-lab.md` and poison your own lab.
 
 Weeks 12–13 worked at Layer 3+ (IP, ports, services). This week drops to **Layer 2 — the local wire itself**, where the protocols that glue a LAN together (ARP, DHCP) were designed in an era of trusted networks and have **no authentication at all**. That single fact is the whole week: on a LAN, whoever shows up can lie about who they are, and everyone believes them.

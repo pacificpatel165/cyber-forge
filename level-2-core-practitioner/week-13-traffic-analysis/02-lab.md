@@ -1,5 +1,7 @@
 # Week 13 · Traffic analysis — Lab
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
+
 > Time: ~60 min. **Legal-only:** capture **only** your own lab wire (`192.168.56.0/24`) or the provided pcap. Never capture a network you don't own.
 
 You work **from Kali** (`192.168.56.10`), capturing the host-only wire it shares with the targets. A ready-made capture (`demo/samples/traffic.pcap`) lets you start analysis immediately — no live capture needed for Part A.

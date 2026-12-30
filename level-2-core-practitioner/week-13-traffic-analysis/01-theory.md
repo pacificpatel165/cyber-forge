@@ -1,5 +1,19 @@
 # Week 13 · Traffic analysis — Theory
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
+
+**🎬 1. Peel a packet layer by layer**
+
+![Peel a packet layer by layer](img/scene-1.gif)
+
+**🎬 2. Cleartext against encrypted**
+
+![Cleartext against encrypted](img/scene-2.gif)
+
+**🎬 3. The scan shape in the flow log**
+
+![The scan shape in the flow log](img/scene-3.gif)
+
 > Time: ~45 min. Read once, skim the summary, then open `02-lab.md` and watch your own packets.
 
 Last week you *made* traffic — a scan is just packets on a wire. This week you learn to **read** that wire: packet-by-packet with **Wireshark**, and flow-by-flow at scale with **Zeek**. Reading traffic is how a defender turns "something's happening on the network" into "host .10 scanned .20, then logged in over cleartext FTP at 13:41."

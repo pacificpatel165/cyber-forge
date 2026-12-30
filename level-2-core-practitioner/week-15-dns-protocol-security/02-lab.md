@@ -1,5 +1,7 @@
 # Week 15 · DNS & protocol security — Lab
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
+
 > Time: ~60–75 min. **⚠ RoE:** DNS spoofing redirects traffic — run it **only** on your host-only lab (`192.168.56.0/24`). The SNMP part is safe to reproduce in the disposable container too. Snapshot the VMs first.
 
 You work **from Kali** (`192.168.56.10`), with victim Ubuntu `.30` and the lab resolver/gateway `.1`. Part B builds on Week 14's ARP MITM; Part D (SNMP) runs anywhere.
@@ -83,6 +85,9 @@ sudo bettercap -iface eth1
 
 ### B2 · Prove the redirect — before/after
 
+> [!NOTE]
+> A VirtualBox host-only `192.168.56.1` does not serve DNS by itself, so `dig` needs a resolver that answers. Without one, the "before" lookup fails; you can still study the race with `demo/samples/dns-spoof.pcap`.
+
 ```
 ▶ on VICTIM .30
 dig +short bank.example.com          # BEFORE: the real IP (e.g. 93.184.216.34)
@@ -159,7 +164,7 @@ Your turf. We'll read a device's configuration over cleartext SNMP, then lock it
 ```
 ▶ on SERVER .30
 sudo apt-get install -y snmpd snmp
-echo 'rocommunity public 127.0.0.1' | sudo tee /etc/snmp/snmpd.conf
+echo 'rocommunity public 192.168.56.0/24' | sudo tee /etc/snmp/snmpd.conf   # 127.0.0.1 here would make Kali's walk time out
 printf 'sysLocation Server Room A\nsysContact admin@netmind.local\n' | sudo tee -a /etc/snmp/snmpd.conf
 sudo systemctl restart snmpd
 ```

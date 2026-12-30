@@ -1,5 +1,19 @@
 # Week 15 · DNS & protocol security — Theory
 
+> 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
+
+**🎬 1. The forged DNS answer wins the race**
+
+![The forged DNS answer wins the race](img/scene-1.gif)
+
+**🎬 2. Sealing the question: DoT and DNSSEC**
+
+![Sealing the question: DoT and DNSSEC](img/scene-2.gif)
+
+**🎬 3. SNMP v2c against v3**
+
+![SNMP v2c against v3](img/scene-3.gif)
+
 > Time: ~45 min. Read once, skim the summary, then open `02-lab.md` and poison a name on your own lab.
 
 DNS is the internet's phone book — and like Layer 2 (Week 14), it was built for a trusted network, so by default it **believes whatever answer comes back first**. This week you poison it, then encrypt it; then you turn to the **management plane** — SNMP and NETCONF, your home turf — and see why `community = public` is a security incident and what replaces it.

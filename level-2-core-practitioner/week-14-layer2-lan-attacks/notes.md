@@ -123,3 +123,10 @@ ip neigh show 192.168.56.1                              # PERMANENT
 - **Next week (DNS & protocol security):** rogue DHCP/DNS and spoofing continue up the stack; securing the management plane (SNMP/NETCONF) ties back to your NMS work.
 - **AI/ML spine:** new-MAC-on-port, binding changes, MAC-per-port and DHCP-Discover rate are high-signal features — and all pullable by SNMP/NETCONF, the telemetry you've shipped at scale.
 - **Level 3 (SIEM):** ship `arp_monitor`/arpwatch alerts to Elastic; a duplicate IP↔MAC binding is a low-false-positive standing detection.
+
+
+## Findings from the visual-lesson build (30 Dec 2026)
+
+- Symptom: no FTP login on Kali during the man-in-the-middle. Cause: spoofed victim ↔ gateway while the server is on the same subnet. Fix: spoof `192.168.56.30` ↔ `192.168.56.20`.
+- `sudo ip neigh replace <ip> lladdr <real MAC> dev enp0s8 nud permanent` blocks the spoof for that address. Remove with `sudo ip neigh del <ip> dev enp0s8`.
+- `demo/samples/*.pcap` is ignored by `.gitignore`, so a fresh clone does not contain it.

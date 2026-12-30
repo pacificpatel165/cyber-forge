@@ -120,3 +120,11 @@ snmpget -v2c -c public 192.168.56.30 sysName.0          # old way now TIMES OUT
 - **Next week (firewalls & segmentation):** out-of-band management and ACLs keep these high-value protocols unreachable — the isolation half of the fix.
 - **AI/ML spine:** DNS is the richest cheap telemetry — DGA, tunneling, beaconing detection; and SNMP/NETCONF access anomalies run on telemetry you've shipped.
 - **Level 3 (SIEM):** ship `dns_monitor` findings + SNMP-source alerts to Elastic as standing detections.
+
+
+## Findings from the visual-lesson build (30 Dec 2026)
+
+- Symptom: `snmpwalk` from Kali times out. Cause: `rocommunity public 127.0.0.1`. Fix: allow the lab subnet or Kali's address.
+- If `snmpwalk ... system` says "Unknown Object Identifier", use the number `1.3.6.1.2.1.1` (MIB files not installed).
+- `dnsspoof` did not answer a `dig` query carrying the default EDNS record; `dig +noedns` was answered.
+- A host-only `.1` does not serve DNS by itself.

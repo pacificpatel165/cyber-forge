@@ -1,45 +1,177 @@
-# Week 14 · Layer-2 & LAN attacks — Questions
+# Week 14 · Questions
 
-Answer from memory first, writing under each question. Then expand the key under each level.
+> [!TIP]
+> **Instant answers and a score:** open [`visual-lesson.html`](visual-lesson.html) in a browser or with VS Code **Live Preview**.
 
-## Basic (recall + understanding)
+🟩 Basic → 🟦 Medium → 🟪 Advanced. Choose first, then open the key under that level.
 
-1. In one sentence, why is **ARP spoofing** possible at all? What property of ARP does it exploit?
-2. Describe DHCP's **DORA** exchange in four words, and name the two attacks that abuse it.
-3. What single observation in an ARP capture is the clearest sign of a poisoning attack?
+## 🟩 Basic
 
-<details><summary>Show Basic answers</summary>
+**1. ARP turns...**
 
-1. ARP has **no authentication** and hosts accept **unsolicited** replies — so an attacker can simply announce "this IP is at my MAC" and every host caches the lie. (It exploits ARP's trust-by-default design.)
-2. **Discover → Offer → Request → Ack.** The two attacks: **DHCP starvation** (flood Discovers from fake MACs to exhaust the address pool — a DoS) and **rogue DHCP** (run your own server and Offer victims a poisoned gateway/DNS).
-3. **One IP suddenly mapping to a second MAC** — the IP↔MAC binding changes (often with a flood of unsolicited "is-at" replies). That duplicate binding is the signature.
+- A) a name into an IP address
+- B) an IP address into a MAC address
+- C) a port into a program
+
+**2. Why is ARP easy to fool?**
+
+- A) It is encrypted badly
+- B) Replies are not authenticated
+- C) It uses port 21
+
+**3. Which command shows the neighbour table on Linux?**
+
+- A) ip neigh
+- B) ip route
+- C) ss -l
+
+**4. A man-in-the-middle...**
+
+- A) sits between two parties and relays traffic
+- B) only scans ports
+- C) deletes files
+
+**5. DHCP gives a new device...**
+
+- A) a MAC address
+- B) an IP address and network settings
+- C) a password
+
+**Say it aloud**
+
+6. Explain ARP spoofing in two sentences.
+7. Why does the victim not notice?
+8. Which layer is attacked?
+
+<details><summary>🟩 Show Basic answers</summary>
+
+| | Answer | Why | Security+ SY0-801 |
+|---|---|---|---|
+| 1 | **B** | It works only inside the local network. | 2.4 |
+| 2 | **B** | A host accepts a claim without proof. | 2.4 |
+| 3 | **A** | Route is for paths, ss is for sockets. | 4.8 |
+| 4 | **A** | Both sides think they talk to each other. | 2.4 |
+| 5 | **B** | Address, mask, gateway and DNS server. | 2.4 |
+
+6. A device claims another device's address. Others believe it and send their traffic to the liar.
+7. Kali forwards the packets, so the service still works.
+8. Layer 2, the local link.
 
 </details>
 
-## Mid (apply + analyse — scenario based)
+## 🟦 Medium
 
-1. You run `arpspoof` to MITM a victim but forget to enable IP forwarding on your attacker box. What does the victim experience, and why does that make the attack "loud"?
-2. A junior says "we use VLANs, so the finance segment is secure." Give two reasons that's incomplete.
-3. You poisoned the victim, but its traffic to the gateway still isn't reaching you. List three things to check.
+**1. Why turn on forwarding in a man-in-the-middle?**
 
-<details><summary>Show Mid answers</summary>
+- A) So the victim stays online and notices nothing
+- B) To encrypt packets
+- C) To scan faster
 
-1. With forwarding **off**, the victim's intercepted packets hit the attacker and are **dropped** (not relayed), so the victim **loses connectivity** — pages hang, connections die. That's "loud": a sudden outage is exactly what a user reports and a monitor alerts on, so a silent MITM *requires* `ip_forward=1` so the victim notices nothing while you read the relayed traffic.
-2. (a) VLANs are a **traffic-separation** feature, not an authenticated boundary — **VLAN hopping** (switch-spoofing, double-tagging) can cross them if the switch is misconfigured (e.g. an access port left able to negotiate a trunk, or a native-VLAN mismatch). (b) VLANs don't stop attacks **within** a segment — an attacker already on the finance VLAN can still ARP-spoof everyone on it. Segmentation shrinks blast radius; it isn't a substitute for DAI/DHCP snooping/802.1X and encryption.
-3. (a) **IP forwarding** must be on (`/proc/sys/net/ipv4/ip_forward = 1`). (b) You must poison **both directions** (victim→gateway *and* gateway→victim), or return traffic won't route through you. (c) All hosts must be on the **same host-only segment / interface** (`eth1`, same `192.168.56.0/24`), and no **static ARP** entry is pinning the mapping on either side.
+**2. You spoof victim and gateway. The victim talks to a server on the same network. Do you see it?**
+
+- A) Yes, all traffic
+- B) No, it goes directly
+- C) Only the passwords
+
+**3. One IP address suddenly has a second MAC. This is...**
+
+- A) a strong sign of ARP spoofing
+- B) normal DNS behaviour
+- C) a full disk
+
+**4. DHCP starvation causes...**
+
+- A) no addresses left for real devices
+- B) faster Wi-Fi
+- C) encrypted leases
+
+**5. nud permanent means...**
+
+- A) the entry expires fast
+- B) ARP replies cannot change it
+- C) the host is offline
+
+**Say it aloud**
+
+6. Why lie in both directions?
+7. Why was spoofing the gateway not enough for the FTP login?
+8. How would you spot it from the victim?
+
+<details><summary>🟦 Show Medium answers</summary>
+
+| | Answer | Why | Security+ SY0-801 |
+|---|---|---|---|
+| 1 | **A** | Without it, the traffic stops at the attacker. | 2.4 |
+| 2 | **B** | Local traffic does not use the gateway. | 2.4 |
+| 3 | **A** | Check for a hardware swap or failover pair before you act. | 4.4 |
+| 4 | **A** | It is a denial of service. | 2.4 |
+| 5 | **B** | It is pinned until you delete it. | 4.1 |
+
+6. To see requests and replies.
+7. The server is on the same network, so the packets never go to the gateway.
+8. Two addresses share one MAC in the neighbour table, or a known MAC changes.
 
 </details>
 
-## Advanced (design + evaluate — architect level)
+## 🟪 Advanced
 
-1. Map each L2 attack (ARP spoof, rogue DHCP, DHCP starvation, MAC flooding) to the switch control that stops it, and explain *why* DHCP snooping must be configured **before** DAI can work.
-2. ARP spoofing lets an attacker MITM traffic, but if everything is TLS/SSH they still can't read the content. So is ARP spoofing a solved problem in an all-encrypted network? Argue both sides.
-3. You're designing the network for a new office. Describe a defence-in-depth Layer-2 posture and where host-side detection fits relative to the switch controls.
+**1. Dynamic ARP Inspection needs a trusted list. It usually comes from...**
 
-<details><summary>Show Advanced answers</summary>
+- A) DHCP snooping
+- B) the DNS cache
+- C) the routing table
 
-1. **ARP spoofing → Dynamic ARP Inspection (DAI).** **Rogue DHCP → DHCP snooping.** **DHCP starvation → port security** (cap MACs per port) with DHCP snooping rate-limits. **MAC flooding → port security** (limit/sticky MACs). DAI depends on DHCP snooping because **DAI validates ARP against the snooping binding table** — the IP↔MAC↔port map that DHCP snooping builds as hosts get leases. Without that trusted table, DAI has nothing to check ARP replies against, so snooping is the prerequisite that gives DAI its source of truth. (Static entries cover statically-addressed hosts.)
-2. **Solved-ish:** with TLS/SSH everywhere, a MITM sees only ciphertext + metadata; without a trusted cert the attacker can't transparently decrypt (and HSTS/cert-pinning make downgrade/strip attacks fail loudly). **Not solved:** ARP spoofing is still a **DoS** (drop/alter traffic), still enables **downgrade** attempts and captive-portal-style redirection, still exposes **metadata** (who talks to whom, volume, timing), can feed **credential phishing** (redirect to a look-alike), and plenty of internal traffic (legacy, management, IoT) is *not* encrypted. Verdict: encryption removes the *content* prize but not the *disruption, metadata, and downgrade* value — so you still deploy DAI/snooping. Defence in depth: encrypt **and** harden Layer 2.
-3. **Posture:** 802.1X on every access port (authenticate the device first); DHCP snooping + DAI on all access VLANs (kill rogue DHCP and ARP spoof); port security / sticky-MAC with sensible limits (kill flooding/starvation); disable auto-trunk negotiation and set a dedicated unused native VLAN (kill VLAN hopping); segment by function with inter-VLAN traffic through a filtering L3 boundary (shrink blast radius); encrypt management and user traffic. **Host-side detection** (`arp_monitor`/arpwatch → SIEM) is the **safety net for what the switch controls miss or can't see** — unmanaged switches, misconfig, gear you don't control, and giving the SOC visibility/alerting even where DAI silently drops the attack. Switch controls *prevent*; host detection *notices and records*. You want both.
+**2. Does HTTPS or SSH stop ARP spoofing?**
+
+- A) Yes, the spoof fails
+- B) No, but the attacker cannot read the content
+- C) Only on Wi-Fi
+
+**3. A VLAN (Virtual LAN) alone...**
+
+- A) authenticates devices
+- B) shrinks who can be attacked, but is not authentication
+- C) encrypts traffic
+
+**4. You do not control the switch. Best detection?**
+
+- A) Watch IP to MAC changes on hosts or a sensor
+- B) Turn off ARP
+- C) Block all pings
+
+**5. A router failover moves a shared IP to another MAC and your alarm fires. You should...**
+
+- A) remove the alarm
+- B) record known pairs and alert on unknown ones
+- C) reboot both routers
+
+**Say it aloud**
+
+6. Order the switch controls you would deploy.
+7. What breaks if you enable inspection carelessly?
+8. How does your switch card experience help?
+
+<details><summary>🟪 Show Advanced answers</summary>
+
+| | Answer | Why | Security+ SY0-801 |
+|---|---|---|---|
+| 1 | **A** | The binding table maps IP, MAC, VLAN and port. | 4.1 |
+| 2 | **B** | The redirect still happens. Encryption limits the damage. | 4.1 |
+| 3 | **B** | It separates segments. | 4.1 |
+| 4 | **A** | A monitor like arp_monitor.py or arpwatch. | 4.4 |
+| 5 | **B** | Tune the rule instead of losing it. | 4.4 |
+
+6. DHCP snooping first, then Dynamic ARP Inspection which depends on it, with port security; 802.1X to control who connects.
+7. Devices with static addresses are not in the binding table and get dropped unless you add them.
+8. You know the frame path and the CAM table, so you can specify where each check must sit.
 
 </details>
+
+## 🎯 Security+ (SY0-801) map
+
+| Objective | Topic |
+|---|---|
+| 2.4 | Vulnerabilities and attack surfaces |
+| 4.1 | Hardening and mitigating controls |
+| 4.4 | Alerting and monitoring |
+| 4.8 | Data sources for investigation |
