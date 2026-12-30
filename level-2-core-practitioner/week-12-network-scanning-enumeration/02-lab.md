@@ -1,5 +1,15 @@
 # Week 12 · Network scanning & enumeration — Lab
 
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** The Level 2 VM lab (LEVEL-2-LAB-SETUP.md): Kali and at least one target, restored to the clean snapshot.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+> **VMs:** in VirtualBox, restore each VM's clean snapshot (this discards changes made since the snapshot).
+
 > Time: ~60 min. **Legal-only:** scan **only** your Level 2 lab VMs (`192.168.56.0/24`) or the disposable container below. Never a real or public IP.
 
 You run everything **from Kali** (`192.168.56.10`), the attacker bench. Targets are **Metasploitable 2** (`192.168.56.20`) and your **Ubuntu target** (`192.168.56.30`) from `LEVEL-2-LAB-SETUP.md`. If your VMs aren't built yet, Part A gives you a 2-minute disposable target so you can start now.

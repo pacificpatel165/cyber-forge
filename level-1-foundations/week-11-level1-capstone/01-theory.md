@@ -1,5 +1,7 @@
 # Week 11 · Level 1 capstone — harden one host, end to end — Brief
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > The capstone, Monday. This week is **not a new topic** — it's every lesson in Level 1 applied to a single Linux host that you **harden**, **audit**, and **write up** as your first portfolio repo. By the end you'll have `linux-hardening-lab` on GitHub: a host taken from insecure-by-default to defensible, with **before/after evidence**. That repo — not a certificate — is what shows a hiring manager you can do the work.
 
 > **Where this runs.** The capstone hardens a **real, persistent Ubuntu VM** (your Week-1 lab VM), because hardening changes must survive a reboot — a disposable container can't be meaningfully hardened. The audit script also previews in a container, but the real work is on the VM.

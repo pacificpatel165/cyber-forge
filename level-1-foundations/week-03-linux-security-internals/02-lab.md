@@ -1,5 +1,16 @@
 # Week 3 · Linux security internals — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. A fresh container is created below.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > **Everything runs in a throwaway Ubuntu container you own.** Nothing touches your real Windows Subsystem for Linux (WSL) setup, and a reset takes seconds. No external targets, no network attacks — this week is about *seeing* how Linux grants privilege and *auditing* it like a defender.
 >
 > Each step is a 5–15 minute block with a clear **"you should see this"** result, like Week 1. Do Part A first for quick wins; only then move down the ladder.

@@ -1,5 +1,15 @@
 # Week 16 · Lab: build the guard
 
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** WSL or Kali with sudo for Part A. Part C needs the Ubuntu .30 VM from the clean snapshot.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+> **VMs:** in VirtualBox, restore each VM's clean snapshot (this discards changes made since the snapshot).
+
 > [!CAUTION]
 > Only machines you own. Your lab is the host-only network `192.168.56.0/24`. Keep a VM console open before changing firewall rules.
 
@@ -48,8 +58,14 @@ sudo bash zones_lab.sh down                           # when finished
 
 ## Part C: protect the Ubuntu VM
 
+> [!CAUTION]
+> **Critical: you can lock yourself out, and you replace existing rules.**
+> - Type these at the **VM console**, not over SSH.
+> - `host.nft` starts with `flush ruleset`: it removes **every** nftables rule on that machine, including rules from other tools.
+> - Always load it first with the **timed auto-undo** command below. Keep it only after your tests pass.
+
 > 🖥️ **Where:** Ubuntu `.30`, typed at its **console**. These steps were not run when the lab was written.
-> `host.nft` starts with `flush ruleset`: it replaces every nftables rule on that machine, including ones from other tools. Do this on the lab VM only.
+> Do this on the lab VM only.
 
 Copy the file to the VM first: `scp demo/host.nft <you>@192.168.56.30:`
 
@@ -65,5 +81,8 @@ sudo nft list ruleset
 # from Kali again, then try SSH from the Windows host (it should time out)
 nmap -Pn -p 22,80,443 192.168.56.30
 ```
+
+> [!WARNING]
+> **Before Week 17:** while these rules are loaded on `.30`, WireGuard (UDP 51820) is dropped. See Week 17, Part B.
 
 Happy with it? Run `sudo nft -f host.nft` to keep it until reboot. Remove it with `sudo nft flush ruleset`.

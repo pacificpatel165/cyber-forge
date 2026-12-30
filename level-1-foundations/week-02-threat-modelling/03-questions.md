@@ -2,7 +2,7 @@
 
 > Do these closed-book (Saturday, ~60 min). Mix of Security+/CISSP-style recall and NetMind-applied reasoning. Answers are hidden under each level — write your answer *first*, then click **Show … answers** to check.
 
-## Basic (recall the vocabulary)
+## 🟩 Basic (recall the vocabulary)
 
 **B1.** Name the six STRIDE categories and the security property each one violates.
 
@@ -14,7 +14,7 @@
 
 **B5.** Adam Shostack's framework is "four questions." What are they?
 
-<details><summary>Show Basic answers</summary>
+<details><summary>🟩 Show Basic answers</summary>
 
 **B1.** Spoofing→Authentication; Tampering→Integrity; Repudiation→Non-repudiation; Information disclosure→Confidentiality; Denial of service→Availability; Elevation of privilege→Authorisation.
 
@@ -28,7 +28,7 @@
 
 </details>
 
-## Intermediate (apply it)
+## 🟦 Intermediate (apply it)
 
 **M1.** For a **data flow** (an arrow on the DFD), three STRIDE letters typically apply and three typically don't. Which three apply, and why can't the other three happen to a wire?
 
@@ -40,7 +40,7 @@
 
 **M5.** Map each to the correct STRIDE letter: (a) a read-only operator pushes a config; (b) someone sniffs an unencrypted gNMI session; (c) a flood of fake anomalies hides a real one; (d) a change lands on a device with no record of who approved it.
 
-<details><summary>Show Intermediate answers</summary>
+<details><summary>🟦 Show Intermediate answers</summary>
 
 **M1.** **Tampering, Information disclosure, Denial of service** apply (you can alter, read, or block data in transit). **Spoofing, Repudiation, Elevation of privilege** are properties of *entities/processes*, not a wire — a flow has no identity to spoof, takes no action to repudiate, and holds no privileges to elevate. (Spoofing of the *endpoints* is modelled on the endpoints.)
 
@@ -54,7 +54,7 @@
 
 </details>
 
-## Advanced (reason like an architect)
+## 🟪 Advanced (reason like an architect)
 
 **A1.** NetMind's design claims "least-privilege credential scoping," but the author found the local AAA can't scope per-leaf. In threat-model terms: which STRIDE threat is therefore **only partially mitigated**, what *compensating* controls carry the load instead, and how would you write this residual risk so it's honest rather than hidden?
 
@@ -64,7 +64,7 @@
 
 **A4.** You add a new flow to NetMind: the diagnosis assistant now also queries an **external threat-intel API** over the internet. Walk the four-question framework for just this change — what did you add (boundary crossed?), what can go wrong (two threats), what will you do (control + detection), and how do you keep the threat model from drifting?
 
-<details><summary>Show Advanced answers</summary>
+<details><summary>🟪 Show Advanced answers</summary>
 
 **A1.** **Elevation of privilege** is only partially mitigated — an approved-but-wrong (or compromised-executor) change has more blast radius than remediation needs, because the credential can't be scoped to just the required leaves. Compensating controls: the **human approval gate** (default-deny — a human sees the change first) and the **immutable audit log** (every change is attributable and reviewable). Honest write-up: *"Per-leaf credential scoping is not achievable on this device's AAA. The residual elevation-of-privilege risk is accepted and compensated by the approval gate and audit log, which are therefore load-bearing and must not be weakened or bypassed."* That names the gap instead of claiming a control you don't have.
 

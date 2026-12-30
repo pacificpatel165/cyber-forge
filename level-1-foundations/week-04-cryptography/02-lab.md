@@ -1,5 +1,16 @@
 # Week 4 · Cryptography that matters — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. A fresh container is created below. Port 4443 free.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Everything runs in a throwaway Ubuntu container you own. Each step is a 5–15 minute block with a clear **"you should see this"** result. Do Part A first for quick wins, then move down the ladder. You'll *use* crypto with **OpenSSL** (the standard command-line toolkit), not implement it.
 
 ![Symmetric vs asymmetric vs the hybrid model TLS uses](img/crypto-models.svg)

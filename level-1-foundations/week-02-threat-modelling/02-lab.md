@@ -1,5 +1,16 @@
 # Week 2 · Threat modelling — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** A desktop app or Docker for Threat Dragon; Python. Nothing from earlier weeks.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Model **NetMind AI's** write-back loop two ways — visually in **Threat Dragon**, then as-code in **pytm** — decompose the key attack goal into an **attack tree**, and finish by mapping each top threat to a **mitigation + detection** and proving which of NetMind's controls actually hold.
 >
 > This is a *paper* lab in the best sense: no exploits, no live targets. The "system under test" is NetMind's design. Everything runs in your WSL Ubuntu.

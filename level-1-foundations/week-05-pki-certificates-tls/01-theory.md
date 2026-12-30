@@ -1,5 +1,7 @@
 # Week 5 · PKI, certificates and TLS — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Week 4 made you *use* keys and watch a handshake. This week is about **trust**: how a stranger's public key becomes one your machine will accept — and all the ways that can go wrong. Everything maps to something you already lived with NETCONF-over-TLS and device management.
 
 ---

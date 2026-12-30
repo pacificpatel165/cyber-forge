@@ -8,7 +8,7 @@ search="Week 17 visual lesson: the same web request without and with a WireGuard
 crumb="cyber-forge, Level 2, Week 17",prev="Week 16 (firewalls)",next="Week 18 (web security)",
 h1="A sealed tube",
 lead="A VPN (Virtual Private Network) wraps your packet inside another, encrypted one. People on the road see the two ends of the tube, not what travels inside.",
-rule="Use the practice network or your isolated lab. Never share or commit a private key.",
+rule="Caution: never share or commit a private key. Week 16 rules on .30 block WireGuard until you allow UDP 51820.",
 scenes=[
  dict(name="1. Open road",left=["Site A","203.0.113.1"],right=["Site B","203.0.113.2"],steps=[
   dict(cap="Site A asks Site B for a page. The network in between is not yours.",arrows=[["r","GET /","port 8000"]],table=[["Who talks to whom","visible",""]],cmd="curl http://203.0.113.2:8000/"),

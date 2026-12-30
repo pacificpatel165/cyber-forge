@@ -22,3 +22,7 @@ __pycache__/
 sync-from-windows.sh
 # Desktop app delivery dropbox (Windows side)
 Claude outputs/
+
+# Real host audit output, never publish
+audit-before.txt
+audit-after.txt

@@ -1,5 +1,16 @@
 # Week 8 · Access control — RBAC, ABAC and NETCONF NACM — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. A fresh container is created below.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Everything runs in a throwaway Ubuntu container you own, against small **Python policy engines** you can read end-to-end — no network, no real devices. You'll build an **RBAC** check by hand, see **ABAC** express a rule RBAC can't, then spend most of the lab as the **NACM** engine (RFC 8341): evaluating real permit/deny decisions for an NMS device fleet, forging **privilege-escalation** attempts, and auditing a **fail-open** config.
 
 ![Where NACM sits — the server (PEP) asks the NACM engine (PDP) before any operation touches the datastore](img/nacm-architecture.svg)

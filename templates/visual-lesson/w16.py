@@ -7,7 +7,7 @@ search="Week 16 visual lesson: default deny, stateful connection tracking, rule 
 crumb="cyber-forge, Level 2, Week 16",prev="Week 15 (DNS security)",next="Week 17 (VPN)",
 h1="A guard with a list",
 lead="A firewall reads each packet, walks its list from the top and obeys the first line that matches. Watch it, reorder it, then build zones that allow only what is needed.",
-rule="Build firewalls only on machines you own. Keep a console open: a wrong rule can lock you out.",
+rule="Caution: use the VM console and the timed auto-undo. host.nft replaces ALL nftables rules on that machine.",
 scenes=[
  dict(name="1. Default deny",left=["users zone","10.16.10.5"],right=["servers zone","10.16.20.5"],steps=[
   dict(cap="No rules yet. The router forwards everything, so a normal user reaches the admin port.",arrows=[["r","port 80",""],["bad","port 22","admin door"]],table=[["users to server :80","open",""],["users to server :22","open","hot"]],cmd="sudo bash check.sh",verd=["bad","Routing alone is not security."]),

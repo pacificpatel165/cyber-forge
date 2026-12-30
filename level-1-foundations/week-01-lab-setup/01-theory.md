@@ -1,5 +1,7 @@
 # Week 1: Build and isolate the lab — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > Time: ~45 min. Read once, then skim the summary before the lab. A rendered picture of the three network modes is in `./img/network-modes.svg`; the same diagrams are drawn in ASCII below so they read anywhere (GitHub, Confluence, a terminal).
 
 ---

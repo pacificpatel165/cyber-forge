@@ -8,7 +8,7 @@
 #     sudo bash harden_audit.sh
 # On WSL2 the auditd domain is auto-SKIPPED (the WSL kernel ships no audit subsystem)
 # and left OUT of the score, so your percentage reflects only what you can control.
-# Force-skip it on any host with:  SKIP_AUDITD=1 sudo bash harden_audit.sh
+# Force-skip it on any host with:  sudo SKIP_AUDITD=1 bash harden_audit.sh
 # Inside the disposable lab container many checks WARN/FAIL (no systemd/ufw) — that's
 # expected; this tool is meant for the host you hardened in 02-lab.md.
 

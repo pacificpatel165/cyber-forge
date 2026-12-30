@@ -1,5 +1,7 @@
 # Week 4 · Cryptography that matters — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Only the crypto you need to reason about real systems — no number theory. Every idea maps to something you already secure on the wire (NETCONF-over-TLS, SSH, SNMPv3, IPsec).
 
 ---

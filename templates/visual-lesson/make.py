@@ -1,16 +1,26 @@
-import sys,subprocess,importlib,json,glob,os,re
+import sys,subprocess,importlib,json,glob,os,re,socket,time
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE)); import gen
 B=str(HERE.parents[1]/'level-2-core-practitioner')
 SQ={1:"🟩",2:"🟦",3:"🟪"};NM={1:"Basic",2:"Medium",3:"Advanced"}
-for n in (13,14,15,16,17):
+for n in range(13,26):
     sp=importlib.import_module(f'w{n}').SPEC; d=glob.glob(f'{B}/week-{n}*')[0]
-    for c in sp['cmds']:
+    srv=None; port=sp.get('server')
+    if port:   # web weeks: start the lab app so command outputs are real
+        srv=subprocess.Popen([sys.executable,'-B','-m','uvicorn','app:app','--host','127.0.0.1','--port',str(port)],cwd=f'{d}/demo',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            try: socket.create_connection(('127.0.0.1',port),0.2).close(); break
+            except OSError: time.sleep(0.2)
+        else: raise SystemExit(f'week {n}: app did not start')
+    try:
+     for c in sp['cmds']:
         if c.pop('run',None):
             r=subprocess.run(['bash','-c',c['cmd']],cwd=d,capture_output=True,text=True)
             o="\n".join(l for l in (r.stdout+(r.stderr if 'Traceback' not in r.stderr else '')).splitlines() if 'Running as user' not in l)
             o=o.rstrip(); assert o and 'command not found' not in o and 'No such file' not in o,(n,c['t'],o,r.stderr[:300]); c['out']=o[:1800]
+    finally:
+        if srv: srv.terminate(); srv.wait()
     gen.build(sp,f'{d}/visual-lesson.html')
     W=f"Week {n}"
     q=[f"# {W} · Questions","","> [!TIP]","> **Instant answers and a score:** open [`visual-lesson.html`](visual-lesson.html) in a browser or with VS Code **Live Preview**.","","🟩 Basic → 🟦 Medium → 🟪 Advanced. Choose first, then open the key under that level.",""]

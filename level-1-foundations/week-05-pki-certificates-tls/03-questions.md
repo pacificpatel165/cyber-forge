@@ -2,7 +2,7 @@
 
 > Answer without looking first, then expand **Show … answers** under each level to check. Write your answer under each question first.
 
-## Basic (recall + understanding)
+## 🟩 Basic (recall + understanding)
 
 1. What two things does an X.509 certificate **bind** together, and who vouches for that binding?
 2. Where does a modern TLS client look for the hostname — **CN** or **SAN** — and why does it matter?
@@ -10,7 +10,7 @@
 4. Why must a TLS server present the **intermediate** certificate, not just its own leaf?
 5. What does `basicConstraints: CA:FALSE` forbid a certificate from doing?
 
-<details><summary>Show Basic answers</summary>
+<details><summary>🟩 Show Basic answers</summary>
 
 1. It binds an **identity** (the Subject, e.g. `CN=lab.local` / SAN) to a **public key**, and a **Certificate Authority (CA)** vouches for it by **signing** the cert with the CA's private key.
 2. The **SAN (Subject Alternative Name)**. Browsers have ignored CN for hostname matching since ~2017, so a cert with only a CN and no SAN is rejected even if everything else is valid.
@@ -20,14 +20,14 @@
 
 </details>
 
-## Mid (apply + analyse)
+## 🟦 Mid (apply + analyse)
 
 1. You verify a server cert and get `error 20: unable to get local issuer certificate`. Name **two different** root causes and how you'd tell them apart.
 2. Why does real PKI use an **intermediate** CA instead of signing servers directly with the root? Give two concrete reasons.
 3. A cert's signature verifies mathematically, it's in-date, and it chains to a trusted root — but the browser still shows an error. Give two things that could still be wrong.
 4. What is `pathlen:0` on an intermediate, and what attack/mistake does it limit?
 
-<details><summary>Show Mid answers</summary>
+<details><summary>🟦 Show Mid answers</summary>
 
 1. (a) **Missing intermediate** — the chain is fine but the verifier wasn't *given* the intermediate (fix: supply it / have the server send it; check with `s_client -showcerts`). (b) **Untrusted issuer** — the chain genuinely doesn't lead to a trusted root (fix: add the correct root, or it's a rogue/self-signed cert). Tell them apart by checking **what the server actually presents** and whether the real root is trusted: if supplying the intermediate makes it pass, it was (a); if not, it's (b).
 2. (a) **Blast radius / key protection** — the root key can stay **offline** in a vault; only the intermediate (replaceable) does day-to-day signing, so a compromised issuing CA doesn't force replacing every trust store on earth. (b) **Operational flexibility** — you can run multiple intermediates (per product, region, purpose), revoke or rotate one without touching the root, and delegate issuance.
@@ -36,14 +36,14 @@
 
 </details>
 
-## Advanced (design + evaluate — architect level)
+## 🟪 Advanced (design + evaluate — architect level)
 
 1. Design the certificate strategy for NetMind's managed-device fleet (NMS ↔ thousands of devices over NETCONF-over-TLS). Cover: who issues device certs, mutual TLS, identity (what's in the SAN), and rotation.
 2. Public TLS certs are being capped at ever-shorter lifetimes (~398 days, heading to ~47). Why is "short-lived + automated" more secure than "long-lived + manual," and what does it *require* operationally?
 3. Revocation (CRL/OCSP) is famously unreliable ("fail open"). Explain the failure mode and two modern approaches that reduce reliance on it.
 4. An attacker obtains a **valid** certificate for a lookalike domain and a **mis-issued** cert for your real domain from a sloppy CA. Which PKI defenses catch each, and what signal would a detection system watch?
 
-<details><summary>Show Advanced answers</summary>
+<details><summary>🟪 Show Advanced answers</summary>
 
 1. Stand up an **internal 2-tier CA**: offline **root**, online **issuing CA**. Each device gets a **leaf** with `extendedKeyUsage=serverAuth` (and `clientAuth` if the device must also authenticate *to* the NMS), SAN carrying a **stable device identity** (device ID / FQDN, not a mutable IP). Use **mutual TLS**: the device validates the NMS's `clientAuth` cert and vice-versa, so neither trusts an impostor. **Rotation**: short-lived device certs issued/renewed automatically (an internal ACME-style or NETCONF-based enrolment), so a stolen device key expires fast; keep the root offline and rotate the issuing CA on a schedule. Devices must present **leaf + issuing CA** so the NMS can build the path.
 2. A **long-lived** cert is a long-lived liability: if its key leaks, the attacker has it for years, and revocation is unreliable (see Q3). **Short-lived** certs shrink that window to days and make a leaked key self-limiting. The price is that manual renewal becomes impossible at that cadence — it **requires automation** (issuance, deployment, and reload without downtime). It also forces good inventory: you can't renew what you don't know you have.

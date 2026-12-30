@@ -1,5 +1,7 @@
 # Week 9 · Logging and the audit trail — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Week 8 decided *what an identity may do*; this week is about **seeing what it actually did**. Logging is the memory of a system — the raw material for **detection, forensics, and accountability**. You'll learn what belongs in a good audit event, the three Linux logging systems (`journald`, `rsyslog`, `auditd`), why logs must be **forwarded** off the host, and how logs become **findings** — the on-ramp to Level 3 detection engineering, on the Elastic stack you already know.
 
 ---

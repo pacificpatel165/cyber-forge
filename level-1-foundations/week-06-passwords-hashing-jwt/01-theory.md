@@ -1,5 +1,7 @@
 # Week 6 · Passwords, hashing and JWTs — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Weeks 4–5 were about keys and the trust around them. This week is **"what you know and what you carry"**: how a system stores a password *without knowing it*, how attackers get it back, and how a signed token (JWT) proves who you are to an API — plus every way that token gets forged. It all maps to your NMS/RESTCONF world, where services authenticate with bearer tokens and device credentials sit in a store.
 
 ---

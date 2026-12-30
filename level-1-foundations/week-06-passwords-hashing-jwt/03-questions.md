@@ -2,7 +2,7 @@
 
 > Answer without looking first, then expand **Show … answers** under each level to check. Write your answer under each question first.
 
-## Basic (recall + understanding)
+## 🟩 Basic (recall + understanding)
 
 1. Why is a *fast* hash like SHA-256 a poor choice for storing passwords, even though it's cryptographically strong?
 2. What two things does a **salt** prevent, and does a salt need to be secret?
@@ -10,7 +10,7 @@
 4. What does **`alg:none`** mean, and why is it dangerous?
 5. Name the fields inside a `$6$salt$digest` shadow entry.
 
-<details><summary>Show Basic answers</summary>
+<details><summary>🟩 Show Basic answers</summary>
 
 1. "Strong" means hard to invert mathematically, but passwords are low-entropy guesses. SHA-256 is **fast** (billions/sec on a GPU) and **deterministic/unsalted**, so an attacker brute-forces cheaply, identical passwords collide, and rainbow tables invert common ones instantly. Password storage needs a **deliberately slow, salted** function (bcrypt/argon2id).
 2. It prevents **precomputation** (rainbow tables become useless — they'd need rebuilding per salt) and **cross-user correlation** (two users with the same password get different hashes). A salt does **not** need to be secret — only **unique per user**. (A secret value kept out of the DB is a *pepper*.)
@@ -20,14 +20,14 @@
 
 </details>
 
-## Mid (apply + analyse)
+## 🟦 Mid (apply + analyse)
 
 1. Two users choose the same password. With an **unsalted** hash vs a **salted** hash, how does the attacker's effort differ?
 2. You raise bcrypt's cost from **10 to 13**. What happens to a legitimate login, and to an attacker's guessing rate?
 3. Explain the **RS256→HS256 algorithm-confusion** attack in two sentences. What single server-side rule prevents it?
 4. A JWT's signature verifies and it isn't expired, but it was minted for a **different service**. What check catches this, and which claim does it use?
 
-<details><summary>Show Mid answers</summary>
+<details><summary>🟦 Show Mid answers</summary>
 
 1. **Unsalted:** identical password → identical hash, so cracking it once reveals **both** (and a rainbow table may invert it with no cracking at all). **Salted:** the two hashes differ, so the attacker must run the wordlist **against each salt separately** — no bulk discount, no precomputation. Salt doesn't make any single hash harder; it removes the attacker's economies of scale.
 2. `+3` cost = `2^3 = 8×` more work **per hash**. A tuned login goes from ~0.1 s to ~0.8 s (still fine); the attacker's guesses/sec drop ~8×. Each `+1` doubles the cost for **both** sides — but the defender pays it **once per login**, the attacker pays it **per guess**, which is why the knob favours the defender.
@@ -36,14 +36,14 @@
 
 </details>
 
-## Advanced (design + evaluate — architect level)
+## 🟪 Advanced (design + evaluate — architect level)
 
 1. Design how NetMind should **store** device/service credentials and **issue + verify** API tokens for RESTCONF/NMS, so the system survives **both** a database dump **and** a forged token. Cover hashing choice, token type, and verification rules.
 2. "We salt our passwords, so we're fine." Why is salt **necessary but not sufficient**, and what else is required?
 3. Passwords are being replaced by **passkeys (WebAuthn/FIDO2)**. In crypto terms, what changes, and why is a passkey **phishing-resistant** where password + TOTP is not? (preview of Week 7)
 4. You issue **millions of stateless JWTs**. Revocation is hard for stateless tokens — how do you handle a compromised token or a logout, and what's the trade-off?
 
-<details><summary>Show Advanced answers</summary>
+<details><summary>🟪 Show Advanced answers</summary>
 
 1. **At rest:** hash credentials with **argon2id** (or bcrypt cost ≥ 12 / yescrypt), a **unique salt** per credential, plus a **pepper** held in an HSM/secret store so a DB-only dump can't be cracked offline. **Tokens:** issue **JWTs**, preferably **RS256/ES256** so the signing key never leaves the issuer and every service verifies with the **public** key (symmetric HS256 is fine only with a ≥ 32-byte random secret). **Verification on every service:** pin the algorithm, verify the signature, and require **`exp`** (short-lived — minutes), **`aud`** (this service), **`iss`** (your issuer); renew with **refresh tokens**. Machine-to-machine (NMS ↔ microservice) uses the client-credentials grant (Week 7). Net: slow+salted+pepper defeats the dump; pinned-alg + claim checks + asymmetric keys defeat the forgery.
 2. Salt defeats **precomputation** and **correlation**, but does nothing about **speed** — with a fast hash the attacker still brute-forces each salted hash at billions/sec. You also need a **slow, tunable KDF** (bcrypt/scrypt/argon2id): salt removes the bulk discount, the **work/memory factor** makes each remaining guess expensive. Both, together.

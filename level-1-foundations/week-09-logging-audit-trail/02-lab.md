@@ -1,5 +1,16 @@
 # Week 9 · Logging and the audit trail — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. Part E uses your own Ubuntu host with sudo.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Parts A–D run in a throwaway Ubuntu container and **always work** — you read real log formats from sample files, run **live log forwarding** (a "device" → a "collector"), and turn an audit log into **findings**. Part E is the real thing on **your own Ubuntu host**: `journald` and `auditd`, which can't run in the container. Everything is local; nothing touches a system you don't own.
 
 ![The logging pipeline — this week builds stages 2-3 live and previews stage 5](img/log-pipeline.svg)

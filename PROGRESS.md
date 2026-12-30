@@ -21,6 +21,14 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | 2 | 15 | DNS & protocol security (spoofing, DoH/DoT, SNMP/NETCONF) | In progress | Yes | 2026-11-22 |
 | 2 | 16 | Firewalls and segmentation (nftables, zero trust) | Not started | Yes | 2026-12-30 |
 | 2 | 17 | VPN: WireGuard and IPsec | Not started | Yes | 2026-12-30 |
+| 2 | 18 | Web security foundations (HTTP, cookies, sessions) | Not started | Yes | 2026-12-30 |
+| 2 | 19 | Injection: SQL and command | Not started | Yes | 2026-12-30 |
+| 2 | 20 | XSS, CSRF and SSRF | Not started | Yes | 2026-12-30 |
+| 2 | 21 | Authentication and session flaws (JWT) | Not started | Yes | 2026-12-30 |
+| 2 | 22 | API security (BOLA, mass assignment, rate limits) | Not started | Yes | 2026-12-30 |
+| 2 | 23 | Vulnerability management (scan, CVSS, prioritise) | Not started | Yes | 2026-12-30 |
+| 2 | 24 | Security+ review and practice exam | Not started | Yes | 2026-12-30 |
+| 2 | 25 | Security+ exam window | Not started | Yes | 2026-12-30 |
 
 _Status values: Not started / In progress / Done. Add rows as you go._
 

@@ -1,5 +1,7 @@
 # Week 8 · Access control — RBAC, ABAC and NETCONF NACM — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Week 7 answered **"who are you?"** (authentication). Week 8 answers the very next question: **"what are you allowed to do?"** — **authorization**. You'll meet the four classic access-control models, drill **RBAC vs ABAC**, and then spend most of the week on **NACM**, the authorization engine that guards every NETCONF/RESTCONF operation on a managed device — your NMS world, exactly.
 
 ---

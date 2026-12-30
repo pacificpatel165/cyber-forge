@@ -1,5 +1,15 @@
 # Week 13 · Traffic analysis — Lab
 
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** The VM lab for live capture, or only the sample files in demo/samples.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+> **VMs:** in VirtualBox, restore each VM's clean snapshot (this discards changes made since the snapshot).
+
 > 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
 
 > Time: ~60 min. **Legal-only:** capture **only** your own lab wire (`192.168.56.0/24`) or the provided pcap. Never capture a network you don't own.

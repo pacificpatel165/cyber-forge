@@ -1,5 +1,7 @@
 # Week 10 · Attacker methodology & recon — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Every week so far has been the **defender's** side. This week you turn around and look through the **attacker's** eyes — not to attack, but because *you can't defend what you don't understand*. You'll learn the **Cyber Kill Chain** and **MITRE ATT&CK**, the difference between **passive and active reconnaissance**, what an attacker learns about an organization before touching it, and — the payoff — how recon shows up in **your logs** so you can detect it and shrink your footprint.
 
 > **Ethics first.** Recon techniques are taught here for **defence**. In the lab you scan only your **own container** and parse **sample data**. Scanning, enumerating, or profiling a host, network, or person you don't own — or don't have **written permission** to test — is unauthorized access, and this course never does it.

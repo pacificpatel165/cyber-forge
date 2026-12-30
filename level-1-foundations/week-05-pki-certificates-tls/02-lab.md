@@ -1,5 +1,16 @@
 # Week 5 · PKI, certificates and TLS — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. Port 4443 free. Week 4 is helpful but not required: the lab builds its own certificates.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Everything runs in a throwaway Ubuntu container you own. You'll build a **real 3-tier certificate chain**, serve it, then deliberately **break certificates five ways** and read the exact error each one produces — because in the field, that error message *is* the diagnosis. All with **OpenSSL**.
 
 ![Root → Intermediate → Leaf chain of trust, and how a verifier walks it](img/chain-of-trust.svg)

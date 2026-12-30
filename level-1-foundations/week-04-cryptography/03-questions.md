@@ -2,14 +2,14 @@
 
 Answer without looking first, then expand **Show … answers** under each level to check. Write your answer under each question first.
 
-## Basic (recall + understanding)
+## 🟩 Basic (recall + understanding)
 1. Name crypto's three jobs and the tool for each (confidentiality, integrity, authenticity).
 2. What is the "avalanche" property of a hash, and why does it make a hash useful for detecting tampering?
 3. Why is hashing **not** encryption?
 4. In symmetric encryption, what is the one hard operational problem — and which kind of crypto solves it?
 5. In an **RSA** keypair, which key encrypts a message *to* you, and which key decrypts it?
 
-<details><summary>Show Basic answers</summary>
+<details><summary>🟩 Show Basic answers</summary>
 
 1. **Confidentiality → encryption** (symmetric/asymmetric); **integrity → hashing / MAC**; **authenticity → digital signatures / certificates**.
 2. Changing one bit of input flips about half the output bits, so *any* change — however small — produces a completely different digest. That makes the digest a tamper-evident fingerprint: if the data changed, the hash won't match.
@@ -19,13 +19,13 @@ Answer without looking first, then expand **Show … answers** under each level 
 
 </details>
 
-## Mid (apply + analyse)
+## 🟦 Mid (apply + analyse)
 1. `AES-CBC` vs `AES-GCM`: what does GCM give you that CBC alone doesn't, and why does that matter?
 2. You must send a 50 MB file secretly to someone you've never shared a password with. Describe the **hybrid** scheme you'd use and why you don't just RSA-encrypt the whole file.
 3. A colleague stores passwords as `sha256(password)`. Give two reasons that's weak and what to use instead.
 4. A digital signature verifies `Verified OK`. State precisely the two things that proves — and the one thing it does **not** prove.
 
-<details><summary>Show Mid answers</summary>
+<details><summary>🟦 Show Mid answers</summary>
 
 1. **GCM is AEAD** (Authenticated Encryption with Associated Data): it encrypts **and** authenticates, so any tampering with the ciphertext is detected on decrypt. Plain **CBC only encrypts** — you'd need a separate MAC for integrity, and CBC-without-a-MAC has real attacks (padding oracles). GCM gives confidentiality + integrity in one step.
 2. Generate a random **AES** key, encrypt the 50 MB file with AES (fast), then encrypt just that small AES key with the recipient's **RSA public** key; send both. You don't RSA-encrypt the whole file because asymmetric crypto is **slow** and can only encrypt data smaller than the key size — it's meant for bootstrapping a symmetric key, not bulk data. (This is exactly TLS/PGP.)
@@ -34,13 +34,13 @@ Answer without looking first, then expand **Show … answers** under each level 
 
 </details>
 
-## Advanced (design + evaluate — architect level)
+## 🟪 Advanced (design + evaluate — architect level)
 1. NetMind pushes config to devices over the management plane. Specify the crypto you'd require end to end — transport, server identity, and config-bundle integrity/authenticity — and name a concrete algorithm for each.
 2. "We use TLS, so we're encrypted and safe." Give three ways that statement can still be false in practice.
 3. Explain **forward secrecy**: what it protects against, why RSA key exchange lacks it, and what to use instead.
 4. A system must protect data that stays secret for 25 years. What additional, forward-looking crypto concern applies, and what's the pragmatic action today?
 
-<details><summary>Show Advanced answers</summary>
+<details><summary>🟪 Show Advanced answers</summary>
 
 1. **Transport:** TLS 1.3 (AES-256-GCM) or SSH for the session. **Server/device identity:** mutual authentication with X.509 certificates from an internal **CA** (not self-signed, not trust-on-first-use in production), ECDSA/Ed25519 or RSA-3072 keys. **Config-bundle integrity + authenticity:** sign each bundle with the controller's private key (Ed25519 / RSA-PSS, SHA-256) and have the device verify before applying — so even a bundle pulled from storage is trusted only if the signature checks. (Integrity of the *stored* bundle is separate from TLS, which only protects it *in transit*.)
 2. (a) **Weak settings** — TLS 1.0/1.1, RC4/3DES, or RSA key exchange (no forward secrecy); (b) **no/so broken authentication** — self-signed or unvalidated certs, hostname not checked, so an adversary-in-the-middle terminates TLS; (c) **endpoints** — data is plaintext before it enters and after it leaves TLS (at rest, in logs, in memory), so "TLS" says nothing about those.

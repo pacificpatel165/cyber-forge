@@ -1,5 +1,16 @@
 # Week 1: Build and isolate the lab — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker (WSL integration on). Nothing from earlier weeks.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Time: Tue 45 min (basic) → Wed 60 min (intermediate) → Thu 60–75 min (advanced + detect/fix). Run on your **own** machine only.
 
 ## What you are building

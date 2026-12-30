@@ -1,0 +1,56 @@
+from web import *
+B="http://127.0.0.1:8022"
+A="-H 'Authorization: Bearer alice-token'"
+J="-H 'Content-Type: application/json'"
+SPEC=spec(22,short="API security",
+search="Week 22 visual lesson: broken object level authorization, excessive data exposure, mass assignment and rate limiting in an API.",
+prev="Week 21 (authentication)",next="Week 23 (vulnerability management)",h1="Logged in is not the same as allowed",
+lead="An API (Application Programming Interface) hands out objects by number. Every request must ask: is this one yours?",
+rule="Caution: run this app on 127.0.0.1 only. The tokens are lab values.",
+scenes=[
+ dict(name="1. Whose order?",left=["Alice","alice-token"],right=["Orders API",""],steps=[
+  dict(cap="Alice asks for her order, number 101.",arrows=[["r","GET /orders/101",""],["l","router, Alice Road",""]],table=[["Owner","alice","ok"]],cmd=f"curl -s {A} {B}/api/vuln/orders/101"),
+  dict(cap="She changes the number. The API checked that she is logged in, not that 102 is hers.",arrows=[["bad","GET /orders/102",""],["l","Bob's order",""]],table=[["Owner","bob","hot"]],cmd=f"curl -s {A} {B}/api/vuln/orders/102",verd=["bad","BOLA: Broken Object Level Authorization. Also called IDOR."]),
+  dict(cap="The safe route compares the owner with the caller.",arrows=[["r","GET /orders/102",""],["l","404 not found",""]],table=[["Check","owner equals caller","ok"]],cmd=f"curl -s {A} {B}/api/safe/orders/102",verd=["good","404 also avoids saying that 102 exists."]),
+ ]),
+ dict(name="2. Too much in, too much out",left=["Client",""],right=["API",""],steps=[
+  dict(cap="The API returns the whole record and lets the screen hide the rest.",arrows=[["l","password_hash, role",""]],table=[["Sent to client","everything","hot"]],cmd=f"curl -s {A} {B}/api/vuln/me"),
+  dict(cap="It also accepts every field sent back. Alice adds role: admin.",arrows=[["bad","PATCH role=admin",""]],table=[["Role","admin","hot"]],verd=["bad","Mass assignment."]),
+  dict(cap="The safe route names what goes out and what may come in.",arrows=[["r","PATCH email",""],["bad","PATCH role","422"]],table=[["Out","name, email","ok"],["In","email only","ok"]],verd=["good","Explicit lists in both directions."]),
+ ]),
+ dict(name="3. Guess all day",left=["Script","tries PINs"],right=["API",""],steps=[
+  dict(cap="A four-digit PIN has only 10000 values. Without a limit, a script tries them all.",arrows=[["bad","0000, 0001, 0002 ...",""]],table=[["Tries allowed","unlimited","hot"]]),
+  dict(cap="Five tries a minute, then 429 Too Many Requests.",arrows=[["r","try 1 to 5",""],["bad","try 6","429"]],table=[["Time to try all","about 33 hours from one address","ok"]],verd=["good","Slow the guesser and alert. Also limit per account, since attackers change address."]),
+ ]),
+],
+layh="Questions an API must answer",laysub="In this order, on every request.",
+layers=[["Who are you?","Authentication: token or key.","#6a35c9"],["May you call this?","Function level: is this route for your role?","#1363d2"],["Is this object yours?","Object level: the BOLA check.","#b82424"],["Which fields?","Property level: what you may read and write.","#94552c"],["How often?","Rate and size limits.","#0f7a45"]],
+cmds=[start(22),
+ c(1,"No token",T1,f"curl -s -w '  [%{{http_code}}]' {B}/api/vuln/orders/101",[["401","the API does not know you"]]),
+ c(1,"Your own order",T1,f"curl -s {A} {B}/api/vuln/orders/101",[["Authorization: Bearer","Alice's lab token"]]),
+ c(1,"Someone else's",T1,f"curl -s {A} {B}/api/vuln/orders/102",[["102","only the number changed"]]),
+ c(1,"With the owner check",T1,f"curl -s -w '  [%{{http_code}}]' {A} {B}/api/safe/orders/102",[["404","same answer as for a missing order"]]),
+ c(2,"Too much data",T1,f"curl -s {A} {B}/api/vuln/me",[["password_hash","should never leave the server"]]),
+ c(2,"Only what is needed",T1,f"curl -s {A} {B}/api/safe/me",[["name, email","an explicit list"]]),
+ c(2,"Extra field refused",T1,f"curl -s -w '  [%{{http_code}}]' -X PATCH {A} {J} -d '{{\"email\":\"a@lab.test\",\"role\":\"admin\"}}' {B}/api/safe/me",[["-X PATCH","change part of a record"],["-d","JSON body"],["422","the body did not match the model"]]),
+ c(2,"Extra field accepted",T1,f"curl -s -X PATCH {A} {J} -d '{{\"role\":\"admin\"}}' {B}/api/vuln/me",[["role","a field the user should never set"]],note="Restart the app to reset Alice."),
+ c(3,"Hit the limit",T1,f"for i in 1 2 3 4 5 6 7; do curl -s -o /dev/null -w '%{{http_code}} ' -X POST '{B}/api/safe/pin?pin=1111'; done",[["for ... done","repeat seven times"],["-o /dev/null","throw away the body"],["429","too many requests"]]),
+ c(3,"Read the API's own map",T1,f"curl -s {B}/openapi.json | python3 -c 'import sys,json; print(\"\\n\".join(sorted(json.load(sys.stdin)[\"paths\"])))'",[["openapi.json","FastAPI publishes its route list"],["paths","every address to review"]],note="Interactive page: /docs. Decide whether production should publish it."),
+ test(22),
+ c(3,"crAPI practice platform","Any machine with Docker","git clone https://github.com/OWASP/crAPI",[["crAPI","a deliberately vulnerable API from OWASP with REST and GraphQL"]],run=None,note="Follow its README and check that its ports bind to 127.0.0.1. Not run when this lesson was built."),
+],
+defh="Now defend: check every object, every time",defsub="Pick a control.",
+defend=[["Object check","Fixes BOLA","Filter by owner in the query itself.","WHERE id = ? AND owner = ?"],["Response model","Fixes over-exposure","Name the fields that may leave.","response_model=PublicUser"],["Strict input model","Fixes mass assignment","Unknown fields are an error.",'ConfigDict(extra="forbid")'],["Rate limits","Slow abuse","Per account and per address, plus size limits.","429 Too Many Requests"],["Hard-to-guess ids","A small extra","Random ids help, but they do not replace the check.",""],["Inventory","You cannot guard what you forgot","Keep a list of routes and versions; remove old ones.","GET /openapi.json"]],
+missions=[
+ ["Read a stranger's order",5,"Use Alice's token to read order 102.","Change one number.",[["Terminal 2",f"curl -s {A} {B}/api/vuln/orders/102"]],"You saw Bob's address."],
+ ["Become admin",10,"Change your role on the vulnerable route.","PATCH with a JSON body.",[["Terminal 2",f"curl -s -X PATCH {A} {J} -d '{{\"role\":\"admin\"}}' {B}/api/vuln/me"]],"The answer says admin."],
+ ["Count the tries",5,"Find the request at which the safe PIN route stops you.","Loop and print codes.",[["Terminal 2",f"for i in $(seq 7); do curl -s -o /dev/null -w '%{{http_code}} ' -X POST '{B}/api/safe/pin?pin=1111'; done"]],"Five 200s, then 429."],
+ ["Fix BOLA yourself",15,"Add the owner check to vuln_order and run the tests.","One if line.",[["demo folder","nano app.py"],["demo folder","python3 -B test_app.py"]],"The first test now FAILS: your fix closed the hole."],
+ ["Map the API",10,"List every route and mark which need an object check.","openapi.json.",[["Terminal 2",f"curl -s {B}/openapi.json"]],"A table of route, who, which object."],
+ ["Think in RESTCONF",15,"Take one data tree you know and name the object, field and rate checks it needs.","NACM answers part of it.",[["Paper","resource : who : read fields : write fields : limit"]],"No row says 'anyone'."]],
+boss=["Boss level: teach it",20,"Explain why hiding a button in the screen does not protect an API."],
+Q=Q([(1,"BOLA means...",("access to another user's object","a broken password","a slow API"),0,"The object check is missing.","2.4"),(1,"IDOR is closely related to...",("BOLA","DNS","ARP"),0,"Insecure Direct Object Reference.","2.4"),(1,"Status 429 means...",("too many requests","not found","created"),0,"Rate limit.","4.1"),(1,"Returning a password hash to the client is...",("excessive data exposure","normal","encryption"),0,"Send only what is needed.","2.4"),(1,"Every request should be...",("authorized on the server","trusted after login","cached"),0,"Check each time.","4.1"),
+ (2,"Mass assignment is...",("accepting fields the user should not set","assigning many users","a kind of DNS"),0,"Bind only listed fields.","2.4"),(2,"Do random ids fix BOLA?",("No, they only make guessing harder","Yes","Only with HTTPS"),0,"Ids leak. Check ownership.","4.1"),(2,"Why answer 404 for others' objects?",("not to confirm they exist","to be rude","for speed"),0,"Less information to the prober.","4.1"),(2,"Rate limit only by address is weak because...",("attackers can use many addresses","it costs money","JSON forbids it"),0,"Limit per account too.","4.1"),(2,"A sign of BOLA probing?",("one user requesting many sequential ids","one login","a health check"),0,"Watch the pattern.","4.4"),
+ (3,"GraphQL adds which concern?",("one request can ask for deeply nested or many objects","no authentication possible","no JSON"),0,"Limit depth and check each object.","2.4"),(3,"Function level authorization covers...",("whether a role may call an admin route","field colours","TLS"),0,"Separate from object checks.","4.1"),(3,"An old v1 route left running is...",("unmanaged attack surface","a backup","harmless"),0,"Keep an inventory.","2.4"),(3,"Where to enforce ownership?",("in server code close to the data","in the mobile app","in CSS"),0,"Clients cannot be trusted.","4.1"),(3,"Useful audit record for an API?",("caller, object, action, result, time","only errors","full passwords"),0,"Enough to reconstruct misuse.","4.8")]),
+A=[[1,"Authentication against authorization?","Identity, then permission."],[1,"What is an object id?","The number or name that selects one record."],[1,"Why limit rates?","To slow guessing and protect capacity."],[2,"How do you test for BOLA?","Two users; use one user's token on the other's object ids."],[2,"Why response models?","So new internal fields do not leak by accident."],[2,"Why tests for authorization?","A later change can remove a check silently."],[3,"Design authorization for 50 routes.","One central policy, deny by default, object checks in data access, tests per route."],[3,"Where does a gateway help?","Authentication, limits and logs. It rarely knows who owns an object."],[3,"Your RESTCONF angle?","NACM rules per path and operation are object and function level authorization for configuration data."]],
+W=[["API","#6a35c9",[["API","Application Programming Interface","Programs talk here."],["REST","Representational State Transfer","Resources over HTTP."],["GraphQL","","Ask for exactly the fields."],["endpoint","","One address."]]],["Access","#1363d2",[["BOLA","Broken Object Level Authorization","Others' objects."],["IDOR","Insecure Direct Object Reference","Same family."],["role","","A set of rights."],["owner","","Who the object belongs to."]]],["Data","#0f7a45",[["schema","","Allowed shape."],["mass assignment","","Unexpected fields accepted."],["exposure","","Too much returned."],["OpenAPI","","Machine-readable API map."]]],["Abuse","#b82424",[["rate limit","","Cap on requests."],["429","","Too many."],["enumeration","","Walking through ids."],["inventory","","Known routes."]]]])

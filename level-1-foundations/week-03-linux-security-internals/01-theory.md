@@ -1,5 +1,7 @@
 # Week 3 · Linux security internals — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Only the theory you need to make this week's labs make sense. Every idea gets a networking analogy, because you already reason this way about devices.
 
 ---

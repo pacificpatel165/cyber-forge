@@ -1,5 +1,16 @@
 # Week 11 · Level 1 capstone — the hardening runbook
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** An Ubuntu host you may change. **Take a snapshot or WSL export first.**
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Harden one Ubuntu host end to end, auditing before and after. **Your WSL2 Ubuntu (the Week-1 setup) is the host** — 9 of the 10 domains run live there; only the `auditd` domain is N/A on WSL2 and is auto-skipped by the auditor (optional appendix shows how to run it on a throwaway VM). Work through the domains in order; each step gives the **command**, the **verify**, and the **week** it comes from. At the end you'll have a measured before/after and the material for your `linux-hardening-lab` repo.
 
 ![Ten weeks become controls on this one host](img/capstone-map.svg)

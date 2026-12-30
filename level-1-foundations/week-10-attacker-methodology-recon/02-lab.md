@@ -1,5 +1,16 @@
 # Week 10 · Attacker methodology & recon — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker or your own WSL; ports 8000 and 9000 free. Scan only your own machine.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > You'll do reconnaissance the way an attacker does — **against yourself**. Parts A–B are **passive** (parse public artifacts for a fictional company, see the footprint it leaks); Part C is **active** (scan services on your **own container** with `nmap`); Part D turns it around into detection and surface-reduction. Everything runs locally and legally: sample files, and `127.0.0.1`.
 
 ![Passive vs active recon — this lab does passive on samples, active on your own box](img/recon-passive-vs-active.svg)

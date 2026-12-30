@@ -1,5 +1,16 @@
 # Week 7 · OAuth2, OIDC, MFA and sessions — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. A fresh container and mock provider are created below.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Everything runs in a throwaway Ubuntu container you own, against a **mock OpenID Connect provider** you start locally — no external IdP, no real accounts. You'll walk the **authorization-code + PKCE** flow with `curl`, decode the tokens, prove **PKCE** stops a stolen code, get a **machine-to-machine** token, generate and verify **TOTP** codes, watch a **passkey defeat phishing**, and harden a **session cookie**.
 
 ![The authorization-code + PKCE flow — who talks to whom, and what PKCE binds](img/oauth-pkce-flow.svg)

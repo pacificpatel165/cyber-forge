@@ -1,5 +1,7 @@
 # Week 7 · OAuth2, OIDC, MFA and sessions — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > 45 minutes, Monday. Week 6 was the **credential** — a password you store without knowing it, a JWT you trust without a database. Week 7 is how you **prove identity with those**: delegated login (**OAuth2 / OIDC**), a **second factor** (MFA), and keeping the logged-in state (**sessions/cookies**). This is the "what you have / who vouches for the login" half of authentication, and it maps straight onto your NMS world — operators logging in via SSO, services authenticating to RESTCONF with machine tokens.
 
 ---

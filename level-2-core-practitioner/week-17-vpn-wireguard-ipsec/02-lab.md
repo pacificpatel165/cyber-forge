@@ -1,5 +1,15 @@
 # Week 17 · Lab: build the tube
 
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** WSL or Kali with sudo for Part A. Part B needs Kali and Ubuntu .30 from the clean snapshot (no Week 16 rules loaded).
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+> **VMs:** in VirtualBox, restore each VM's clean snapshot (this discards changes made since the snapshot).
+
 > [!CAUTION]
 > Only machines you own. Your lab is the host-only network `192.168.56.0/24`. Never commit a private key.
 
@@ -31,6 +41,9 @@ If adding the interface fails, install `wireguard-go`. The script then uses it.
 ## Part B: tunnel between your VMs
 
 > 🖥️ **Where:** as labelled. Not run when the lab was written.
+
+> [!CAUTION]
+> **Critical: never commit or share `private.key` or `wg0.conf`.** Create them outside the repo folder.
 
 **Both VMs**
 
@@ -64,7 +77,8 @@ sudo tcpdump -nn -i wg0                   # inside
 sudo wg-quick down wg0
 ```
 
-If Week 16's host firewall is loaded on `.30`, the handshake is dropped. Allow it:
+> [!WARNING]
+> **If Week 16's host firewall is loaded on `.30`, the WireGuard handshake is silently dropped.** Allow it first:
 
 ```bash
 sudo nft add rule inet host input udp dport 51820 accept

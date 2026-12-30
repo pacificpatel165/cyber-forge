@@ -62,8 +62,11 @@ sudo bash demo/harden_audit.sh | tee audit-before.txt    # BEFORE (run locally o
 # ... apply the runbook ...
 sudo bash demo/harden_audit.sh | tee audit-after.txt     # AFTER — score should jump
 # WSL2: auditd domain prints SKIP (no kernel audit) and is left OUT of the score.
-# Force-skip on any host:  SKIP_AUDITD=1 sudo bash demo/harden_audit.sh
+# Force-skip on any host:  sudo SKIP_AUDITD=1 bash demo/harden_audit.sh   # variable AFTER sudo, see warning below
 ```
+
+> [!WARNING]
+> Write `sudo SKIP_AUDITD=1 bash …`, not `SKIP_AUDITD=1 sudo bash …`. `sudo` resets the environment, so a variable set before it never reaches the script.
 
 ## 2. The ten domains — fix + verify (cheat-sheet)
 

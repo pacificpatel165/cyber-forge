@@ -1,5 +1,16 @@
 # Week 6 · Passwords, hashing and JWTs — Lab
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** Docker. A fresh container is created below.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+
 > Everything runs in a throwaway Ubuntu container you own — no external targets, no real accounts. You'll store a password the way a system does, **crack weak hashes** with `john` and `hashcat`, then **forge JSON Web Tokens four ways** and read exactly what makes each one succeed or get rejected. "Break it, read the result," like Weeks 4–5.
 
 ![How a password goes from plaintext to a slow, salted hash — and why each step exists](img/password-storage.svg)

@@ -1,5 +1,15 @@
 # Week 15 · DNS & protocol security — Lab
 
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** The VM lab restored to the clean snapshot; sample files work without it.
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+> **VMs:** in VirtualBox, restore each VM's clean snapshot (this discards changes made since the snapshot).
+
 > 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
 
 > Time: ~60–75 min. **⚠ RoE:** DNS spoofing redirects traffic — run it **only** on your host-only lab (`192.168.56.0/24`). The SNMP part is safe to reproduce in the disposable container too. Snapshot the VMs first.

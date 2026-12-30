@@ -1,0 +1,19 @@
+# Sample auditd records (as `ausearch` prints them). Produced on a REAL Ubuntu host by
+# the kernel audit subsystem + these watches:
+#     auditctl -w /etc/passwd  -p wa -k identity
+#     auditctl -w /etc/netconf -p wa -k nacm-change
+#     auditctl -a always,exit -F arch=b64 -S execve -F euid=0 -k root-cmd
+# auditd cannot run inside the lab container (no kernel audit access) — read these as data.
+
+type=USER_AUTH msg=audit(1793948463.221:812): pid=2087 uid=0 auid=4294967295 ses=4294967295 msg='op=PAM:authentication acct="admin" exe="/usr/sbin/sshd" hostname=203.0.113.9 addr=203.0.113.9 terminal=ssh res=failed'
+
+type=USER_AUTH msg=audit(1793948650.004:841): pid=2140 uid=0 auid=0 ses=22 msg='op=PAM:authentication acct="admin" exe="/usr/sbin/sshd" hostname=203.0.113.9 addr=203.0.113.9 terminal=ssh res=success'
+
+type=SYSCALL msg=audit(1793948793.517:905): arch=c000003e syscall=59 success=yes exit=0 a0=... ppid=2140 pid=2155 auid=0 uid=0 gid=0 euid=0 comm="usermod" exe="/usr/sbin/usermod" key="root-cmd"
+type=EXECVE msg=audit(1793948793.517:905): argc=4 a0="/usr/sbin/usermod" a1="-aG" a2="sudo" a3="bob"
+
+type=SYSCALL msg=audit(1793948793.540:906): arch=c000003e syscall=257 success=yes exit=3 ppid=2155 pid=2155 auid=0 uid=0 comm="usermod" exe="/usr/sbin/usermod" key="identity"
+type=PATH msg=audit(1793948793.540:906): item=0 name="/etc/passwd" inode=131 dev=08:01 mode=0100644 ouid=0 ogid=0 nametype=NORMAL
+
+type=SYSCALL msg=audit(1793994432.882:1307): arch=c000003e syscall=257 success=yes exit=4 ppid=9120 pid=9140 auid=1002 uid=0 comm="vi" exe="/usr/bin/vi" key="nacm-change"
+type=PATH msg=audit(1793994432.882:1307): item=0 name="/etc/netconf/nacm.xml" inode=277 dev=08:01 mode=0100640 ouid=0 ogid=0 nametype=NORMAL

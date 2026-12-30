@@ -1,0 +1,16 @@
+Nov  2 09:02:01 nms01 sshd[1041]: Accepted publickey for alice from 10.0.0.5 port 51006 ssh2: ED25519 SHA256:7Qf0e9k2mJ3...
+Nov  2 09:02:01 nms01 sshd[1041]: pam_unix(sshd:session): session opened for user alice(uid=1001) by (uid=0)
+Nov  2 09:15:22 nms01 sudo:    alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/vi /etc/netplan/01-config.yaml
+Nov  2 09:30:44 nms01 sshd[1180]: Accepted publickey for bob from 10.0.0.6 port 51988 ssh2: RSA SHA256:aB12cd...
+Nov  2 11:01:03 nms01 sshd[2087]: Failed password for admin from 203.0.113.9 port 44512 ssh2
+Nov  2 11:01:19 nms01 sshd[2087]: Failed password for admin from 203.0.113.9 port 44512 ssh2
+Nov  2 11:02:05 nms01 sshd[2093]: Failed password for admin from 203.0.113.9 port 44560 ssh2
+Nov  2 11:02:41 nms01 sshd[2093]: Failed password for admin from 203.0.113.9 port 44560 ssh2
+Nov  2 11:03:12 nms01 sshd[2098]: Failed password for admin from 203.0.113.9 port 44588 ssh2
+Nov  2 11:03:30 nms01 sshd[2101]: Failed password for invalid user root from 203.0.113.9 port 44610 ssh2
+Nov  2 11:04:10 nms01 sshd[2140]: Accepted password for admin from 203.0.113.9 port 44880 ssh2
+Nov  2 11:04:10 nms01 sshd[2140]: pam_unix(sshd:session): session opened for user admin(uid=0) by (uid=0)
+Nov  2 11:06:33 nms01 sudo:    admin : TTY=pts/1 ; PWD=/root ; USER=root ; COMMAND=/usr/sbin/usermod -aG sudo bob
+Nov  2 11:06:33 nms01 usermod[2155]: add 'bob' to group 'sudo'
+Nov  2 23:47:12 nms01 sshd[9120]: Accepted publickey for bob from 10.0.0.6 port 51022 ssh2: RSA SHA256:aB12cd...
+Nov  2 23:47:49 nms01 sudo:    bob : TTY=pts/2 ; PWD=/home/bob ; USER=root ; COMMAND=/usr/bin/vi /etc/netconf/nacm.xml

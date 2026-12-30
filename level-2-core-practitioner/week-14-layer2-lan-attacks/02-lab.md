@@ -1,5 +1,15 @@
 # Week 14 · Layer-2 & LAN attacks — Lab
 
+> [!IMPORTANT]
+> **Start clean, even if you jumped straight to this week.**
+> **You need:** The VM lab, all VMs restored to the clean snapshot (no old ARP entries or static entries).
+> From the repo folder, list leftovers from any week, then remove them:
+> ```bash
+> bash tools/lab-reset.sh          # lists only
+> bash tools/lab-reset.sh --yes    # removes what was listed
+> ```
+> **VMs:** in VirtualBox, restore each VM's clean snapshot (this discards changes made since the snapshot).
+
 > 🚪 **Start here:** open [`visual-lesson.html`](visual-lesson.html) in a browser, or in VS Code with Microsoft's **Live Preview**. GitHub shows HTML as source, so use the animations below there. Every command with its flags: [`06-commands.md`](06-commands.md).
 
 > Time: ~60–75 min. **⚠ RULES OF ENGAGEMENT — read first.** Every attack here redirects or floods traffic. Run it **only** on your isolated host-only lab (`192.168.56.0/24`), with **all three VMs** powered on. ARP/DHCP attacks on any network you don't own are illegal and disruptive. Snapshot the VMs first.

@@ -1,5 +1,7 @@
 # Week 2 · Threat modelling & the attacker mindset — Theory
 
+👉 **[Visual recap](visual-lesson.html)**: one story, the diagrams and quick patterns. Open it in a browser or with Live Preview.
+
 > **Monday · ~45 min.** The goal of this week: look at any system you've designed and answer, systematically, *"how would an attacker come at this, and where are my trust boundaries?"* — then produce a real, version-controlled threat model of **NetMind AI** that seeds your Level-5 capstone.
 
 ---
