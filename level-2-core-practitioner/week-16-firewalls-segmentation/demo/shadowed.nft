@@ -1,0 +1,11 @@
+# A deliberately BROKEN rule set: the broad accept sits above the block, so the block never runs.
+flush ruleset
+table inet fw {
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    iifname "users" counter accept comment "too broad"
+    iifname "users" tcp dport 22 counter drop comment "never reached"
+    iifname "mgmt" accept
+  }
+}

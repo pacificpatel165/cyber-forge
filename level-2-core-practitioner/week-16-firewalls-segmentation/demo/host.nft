@@ -1,0 +1,14 @@
+# Host firewall (micro-segmentation): the server protects itself, even from neighbours in its own subnet.
+# On the lab's Ubuntu .30 keep a console open: this allows SSH only from Kali (192.168.56.10).
+flush ruleset
+table inet host {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    ip saddr 192.168.56.10 tcp dport 22 counter accept
+    tcp dport 80 counter accept
+    ip protocol icmp accept
+    counter
+  }
+}

@@ -44,6 +44,10 @@ a{color:inherit}
 .cap{margin-top:14px;background:var(--bg);color:var(--ink);border-radius:12px;padding:14px 16px;min-height:60px}
 .verd{margin-top:12px;border-radius:12px;padding:14px 18px;font-weight:600;color:#fff}.verd.good{background:#0f8a4d}.verd.bad{background:#cf2f2f}.verd.warn{background:#94552c}
 .dots{display:flex;gap:6px;margin-top:12px}.dots i{height:9px;flex:1;border-radius:5px;background:rgba(255,255,255,.3)}.dots i.on{background:#fff}
+/* rule order play */
+.rr{display:grid;grid-template-columns:30px 1fr 46px 46px;gap:8px;align-items:center;background:var(--soft);border:3px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:8px}
+.rr code{font-size:13px;overflow-wrap:anywhere}.rr.won.a{border-color:var(--good);background:color-mix(in srgb,var(--good) 18%,var(--bg))}.rr.won.d{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--bg))}.rr.skip{opacity:.5}
+.rr button:disabled{opacity:.3}
 /* layer map */
 .lay{display:flex;flex-direction:column;gap:10px;margin-top:20px}
 .lay .l{display:grid;grid-template-columns:140px 1fr;gap:14px;align-items:center;border-left:8px solid var(--c);background:var(--soft);border-radius:0 12px 12px 0;padding:12px 16px}
@@ -119,6 +123,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 14px;
 <div class="verd" id="aVerd" hidden></div>
 </div></header>
 <main>
+__PLAY__
 <section class="band" id="layers"><div class="in"><h2>__LAYH__</h2><p class="sub">__LAYSUB__</p><div class="lay" id="lay"></div></div></section>
 <section class="band cmds" id="commands"><div class="in"><h2>Commands, every part explained</h2><p class="sub">Each part of the command is explained under it, with its output.</p>
 <div class="lv" id="lv" role="group" aria-label="Level"></div><div class="two"><div class="list" id="clist"></div><article class="card" id="ccard"></article></div></div></section>
@@ -159,6 +164,17 @@ $('next').onclick=()=>{if(st<scn().steps.length-1){st++;drawScene()}};
 $('back').onclick=()=>{if(st>0){st--;drawScene()}};
 $('replay').onclick=()=>{st=0;drawScene()};
 drawScene();
+/* rule order play (optional) */
+if(G.play){const P=G.play;let R=P.rules.map((r,i)=>i),pk=0;
+ const hit=(r,k)=>(r.from==='any'||r.from===k.from)&&(r.port==='any'||r.port===k.port);
+ const draw=()=>{const k=P.packets[pk];const w=R.findIndex(i=>hit(P.rules[i],k));const act=w<0?P.policy:P.rules[R[w]].act;
+  $('pk').innerHTML=P.packets.map((x,i)=>`<button data-p="${i}" aria-pressed="${i===pk}">${E(x.name)}</button>`).join('');
+  $('rl').innerHTML=R.map((i,n)=>{const r=P.rules[i];const c=n===w?(r.act==='accept'?'won a':'won d'):(w>=0&&n>w?'skip':'');return `<div class="rr ${c}"><b>${n+1}</b><code>${E(r.text)}</code><button data-u="${n}" aria-label="Move rule ${n+1} up" ${n?'':'disabled'}>↑</button><button data-n="${n}" aria-label="Move rule ${n+1} down" ${n<R.length-1?'':'disabled'}>↓</button></div>`}).join('')+`<div class="rr ${w<0?(P.policy==='accept'?'won a':'won d'):'skip'}"><b>∎</b><code>policy ${P.policy} (when nothing matched)</code></div>`;
+  $('pv').className='verd '+(act==='accept'?'good':'bad');$('pv').textContent=`${k.name}: ${act==='accept'?'PASSES':'DROPPED'} by ${w<0?'the default policy':'rule '+(w+1)}.`;
+  $('pm').innerHTML=P.packets.map(x=>{const j=R.findIndex(i=>hit(P.rules[i],x));const a=j<0?P.policy:P.rules[R[j]].act;const ok=(a==='accept')===x.want;return `<div class="row ${ok?'ok':'hot'}"><div class="k">${E(x.name)}</div><div class="v">${a==='accept'?'passes':'dropped'} ${ok?'(as intended)':'(WRONG)'}</div></div>`}).join('')};
+ $('play').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.p!==undefined)pk=+d.p;else if(d.u!==undefined){const n=+d.u;[R[n-1],R[n]]=[R[n],R[n-1]]}else if(d.n!==undefined){const n=+d.n;[R[n+1],R[n]]=[R[n],R[n+1]]}else if(b.id==='prs')R=P.rules.map((r,i)=>i);draw()};
+ draw()}
 /* layers */
 $('lay').innerHTML=G.layers.map(l=>`<div class="l" style="--c:${l[2]}"><b>${E(l[0])}</b><div class="d">${E(l[1])}</div></div>`).join('');
 /* commands */
@@ -206,6 +222,9 @@ def build(spec,out):
               defend=spec['defend'],missions=spec['missions'],boss=spec['boss'],
               Q=spec['Q'],A=spec['A'],CERT=spec['CERT'],W=spec['W'],key=spec['key'])
     s=TPL
+    P=spec.get('play')
+    if P: data['play']=P
+    s=s.replace('__PLAY__','' if not P else f'''<section class="band" id="play"><div class="in"><h2>{E(P['h'])}</h2><p class="sub">{E(P['sub'])}</p><div class="pick" id="pk" role="group" aria-label="Packet"></div><div class="d2"><div><div id="rl"></div><div class="bar"><button id="prs">Reset order</button></div></div><div><div class="verd" id="pv" aria-live="polite" style="margin-top:8px"></div><div class="tbl" id="pm"></div></div></div></div></section>''')
     for k,v in dict(TITLE=spec['title'],SEARCH=spec['search'],CRUMB=spec['crumb'],PREV=spec['prev'],
                     NEXT=spec['next'],H1=spec['h1'],LEAD=spec['lead'],RULE=spec['rule'],
                     LAYH=spec['layh'],LAYSUB=spec['laysub'],DEFH=spec['defh'],DEFSUB=spec['defsub'],

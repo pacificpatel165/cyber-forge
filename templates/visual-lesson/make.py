@@ -4,7 +4,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE)); import gen
 B=str(HERE.parents[1]/'level-2-core-practitioner')
 SQ={1:"🟩",2:"🟦",3:"🟪"};NM={1:"Basic",2:"Medium",3:"Advanced"}
-for n in (13,14,15):
+for n in (13,14,15,16,17):
     sp=importlib.import_module(f'w{n}').SPEC; d=glob.glob(f'{B}/week-{n}*')[0]
     for c in sp['cmds']:
         if c.pop('run',None):

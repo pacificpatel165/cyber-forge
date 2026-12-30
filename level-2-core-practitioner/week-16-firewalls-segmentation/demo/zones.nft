@@ -1,0 +1,14 @@
+# Default deny between zones. Load inside the firewall namespace:
+#   sudo ip netns exec cf16-fw nft -f zones.nft
+flush ruleset
+table inet fw {
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related counter accept comment "replies to allowed talks"
+    ct state invalid counter drop
+    iifname "users" oifname "servers" tcp dport 80 counter accept comment "users may use the web page"
+    iifname "mgmt"  oifname "servers" tcp dport { 22, 80 } counter accept comment "only admins reach port 22"
+    limit rate 5/second log prefix "FW-DROP " counter comment "record what we refuse"
+    counter comment "everything else falls to policy drop"
+  }
+}

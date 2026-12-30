@@ -19,6 +19,8 @@ Update this as you finish each week. The daily lesson advances only when the cur
 | 2 | 13 | Traffic analysis (Wireshark + Zeek) | In progress | Yes | 2026-11-22 |
 | 2 | 14 | Layer-2 & LAN attacks (ARP spoofing, DHCP) | In progress | Yes | 2026-11-22 |
 | 2 | 15 | DNS & protocol security (spoofing, DoH/DoT, SNMP/NETCONF) | In progress | Yes | 2026-11-22 |
+| 2 | 16 | Firewalls and segmentation (nftables, zero trust) | Not started | Yes | 2026-12-30 |
+| 2 | 17 | VPN: WireGuard and IPsec | Not started | Yes | 2026-12-30 |
 
 _Status values: Not started / In progress / Done. Add rows as you go._
 

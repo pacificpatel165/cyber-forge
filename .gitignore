@@ -1,6 +1,9 @@
 # Local lab artifacts
 *.pcap
 *.log
+# the small synthetic sample files the lessons read ARE tracked
+!**/demo/samples/*.pcap
+!**/demo/samples/*.log
 *.vdi
 *.ova
 *.qcow2
